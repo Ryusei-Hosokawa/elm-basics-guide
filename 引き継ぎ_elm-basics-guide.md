@@ -119,6 +119,12 @@ pages/05〜17とREADME/.gitignoreが揃い、§6の機械検証が全件パス�
 - **忠実性**: マウント側とサンドボックス側で全ページ非空行数一致・h2数一致(計77)/ site.js・interactive.jsのコピーも行数一致+構文OK
 - **examples**: 6アプリ全てに index.html(Elm.Main.init呼び出し)と ビルド済みelm.js(_Platform_export含有)を確認(ソース改変なし=前セッションのコンパイル済み状態を維持)
 
+### 2026-07-12 デプロイ後の微修正
+
+- index の `.chapter-cards` が右に1.5emズレて見える件(特にスマホ幅で顕著)を修正。
+  原因: `.content ol`(詳細度 0-1-1)が `.chapter-cards { padding: 0 }`(0-1-0)を上書き。
+  対処: style.css 574行の セレクタを `.content ol:not(.chapter-cards)` に変更(本文リストの字下げは維持)。
+
 ### 検証資材の場所(再現用)
 
 セッションのサンドボックス作業領域 `outputs/work/` に一式(このセッションの`outputs`は引き継がれない点に注意):
