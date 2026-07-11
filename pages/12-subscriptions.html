@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 Sub — 外界を購読する | Elm基礎 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm基礎 <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-language.html"><span class="no">01</span> Elmという言語</a></li>
+    <li><a href="02-compiler.html"><span class="no">02</span> コンパイラと友達になる</a></li>
+  </ol>
+  <p class="sidebar__group">言語コア</p>
+  <ol>
+    <li><a href="03-functions.html"><span class="no">03</span> 値・関数・パイプライン</a></li>
+    <li><a href="04-branching.html"><span class="no">04</span> 式とパターンマッチ</a></li>
+    <li><a href="05-custom-types.html"><span class="no">05</span> カスタム型とMaybe/Result</a></li>
+    <li><a href="06-collections.html"><span class="no">06</span> コレクション</a></li>
+    <li><a href="07-recursion.html"><span class="no">07</span> 再帰 — forのない世界</a></li>
+    <li><a href="08-records-modules.html"><span class="no">08</span> レコードとモジュール</a></li>
+  </ol>
+  <p class="sidebar__group">The Elm Architecture</p>
+  <ol>
+    <li><a href="09-tea.html"><span class="no">09</span> TEA入門 — カウンター</a></li>
+    <li><a href="10-forms.html"><span class="no">10</span> フォームと状態設計</a></li>
+    <li><a href="11-effects.html"><span class="no">11</span> 副作用とCmd</a></li>
+    <li><a href="12-subscriptions.html"><span class="no">12</span> Sub — 外界を購読する</a></li>
+    <li><a href="13-http.html"><span class="no">13</span> HTTPとJSONデコード</a></li>
+    <li><a href="14-ports.html"><span class="no">14</span> Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実践への橋</p>
+  <ol>
+    <li><a href="15-testing.html"><span class="no">15</span> elm-testとデバッグ</a></li>
+    <li><a href="16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
+    <li><a href="17-next.html"><span class="no">17</span> 次の一歩</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../index.html#apps">▶ ミニアプリ一覧</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / The Elm Architecture</p>
+<span class="chapter-tag">CHAPTER 12</span>
+<h1>Sub — 外界からの出来事を購読する</h1>
+<p class="lead">
+ボタンを押さなくても時間は流れる。Time.everyのような「外界からの継続的な出来事」を受け取る第3の窓口、subscriptionsの章です。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#what-sub">Subとは — Cmdとの違い</a></li>
+    <li><a href="#time-every">Time.every — 時を刻む</a></li>
+    <li><a href="#conditional">条件つき購読 — Modelで切り替える</a></li>
+    <li><a href="#full-code">全コード</a></li>
+    <li><a href="#browser-events">Browser.Events — 他の購読源</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="what-sub"><span class="h-no">12.1</span>Subとは — Cmdとの違い</h2>
+
+<p>
+  ここまでのMsgはすべて「ユーザーの操作」か「Cmdの結果」——つまり<em>こちらから仕掛けた</em>出来事でした。
+  しかし世の中には、<strong>こちらの都合と無関係に起き続ける</strong>出来事があります。
+  時間の経過、ウィンドウのリサイズ、キー入力。これらを受け取る窓口が <code>Sub Msg</code>(subscription: 購読)です。
+</p>
+
+<div class="table-scroll">
+<table>
+  <tr><th></th><th>Cmd(11章)</th><th>Sub(この章)</th></tr>
+  <tr><td>たとえるなら</td><td>1回きりの<strong>依頼書</strong></td><td>雑誌の<strong>定期購読</strong></td></tr>
+  <tr><td>結果の回数</td><td>1依頼につきMsg1回</td><td>購読中はMsgが<strong>何度でも</strong></td></tr>
+  <tr><td>起点</td><td>update/initが返す</td><td><code>subscriptions</code>関数が宣言する</td></tr>
+</table>
+</div>
+
+<pre><code class="language-elm">subscriptions : Model -> Sub Msg</code></pre>
+
+<p>
+  <code>subscriptions</code> は「<strong>いま何を購読していたいか</strong>」をModelから計算して返す関数です。
+  ランタイムは<strong>Modelが変わるたびにこの関数を呼び直し</strong>、購読の開始・解除を自動でやってくれます。
+  <code>setInterval</code> と <code>clearInterval</code> のID管理を手でやる世界からの解放です。
+</p>
+
+<h2 id="time-every"><span class="h-no">12.2</span>Time.every — 時を刻む</h2>
+
+<pre><code class="language-elm">subscriptions : Model -> Sub Msg
+subscriptions model =
+    Time.every 100 Ticked
+
+-- 100msごとに Ticked (Posix値つき) がupdateへ届き続ける</code></pre>
+
+<p>
+  <code>Time.every 間隔ms Msgコンストラクタ</code> が定番の購読です。
+  届いた <code>Ticked posix</code> はいつも通りupdateのcaseで処理します——
+  <strong>「出来事の入口が増えるだけで、処理の流れはTEAサイクルのまま」</strong>という点がElmの一貫性です。
+</p>
+
+<h2 id="conditional"><span class="h-no">12.3</span>条件つき購読 — Modelで切り替える</h2>
+
+<p>
+  このアプリ(ストップウォッチ)の核心はここです。走っているときだけ時報が欲しいので、
+  <strong>Modelの状態で購読そのものを切り替えます</strong>:
+</p>
+
+<pre><code class="language-elm">subscriptions : Model -> Sub Msg
+subscriptions model =
+    if model.running then
+        Time.every 100 Ticked    -- 走行中: 100msごとに購読
+
+    else
+        Sub.none                 -- 停止中: 何も購読しない</code></pre>
+
+<p>
+  「タイマーを止める処理」はどこにも書いていません。<code>StartStopPressed</code> で
+  <code>running</code> が <code>False</code> になると、ランタイムがsubscriptionsを呼び直し、
+  返り値が <code>Sub.none</code> に変わったのを見て<strong>勝手に購読を解除</strong>します。
+  「状態を変えれば、購読はついてくる」——宣言的スタイルの真骨頂です。
+</p>
+
+<div class="widget" data-widget="sub-sim" id="widget-sub-sim">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">Subシミュレータ — 購読の切り替え</span></div>
+  <p class="widget__desc">スタート/ストップで model.running が切り替わり、subscriptions の返す値が Time.every と Sub.none の間で入れ替わります。購読中だけ Ticked が届き続けることを、カウンタの増え方で確認してください。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
+
+<h2 id="full-code"><span class="h-no">12.4</span>全コード</h2>
+
+<p>
+  実物は<a href="../examples/stopwatch/index.html">ミニアプリ「ストップウォッチ」</a>で。
+  経過時間を <code>elapsedMs : Int</code>(ミリ秒の整数)で持ち、表示用の文字列は
+  <code>display</code> 関数で毎回計算している点にも注目です(<a href="10-forms.html#derived">前章の導出状態</a>がここでも)。
+</p>
+
+<span class="file-label">examples/stopwatch/src/Main.elm</span>
+<pre><code class="language-elm">module Main exposing (main)
+
+{-| 第12章: Sub(subscriptions)。
+
+「走っているときだけ」100msごとの時報を購読する。
+Modelの状態によって購読の有無が切り替わるのがSubの醍醐味。
+
+-}
+
+import Browser
+import Html exposing (Html, button, div, h1, p, text)
+import Html.Attributes exposing (class)
+import Html.Events exposing (onClick)
+import Time
+
+
+
+-- MODEL
+
+
+type alias Model =
+    { elapsedMs : Int
+    , running : Bool
+    }
+
+
+init : () -&gt; ( Model, Cmd Msg )
+init _ = ( { elapsedMs = 0, running = False }, Cmd.none )
+
+
+
+-- UPDATE
+
+
+type Msg
+    = StartStopPressed
+    | ResetPressed
+    | Ticked Time.Posix
+
+
+update : Msg -&gt; Model -&gt; ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        StartStopPressed -&gt;
+            ( { model | running = not model.running }, Cmd.none )
+
+        ResetPressed -&gt; ( { model | elapsedMs = 0, running = False }, Cmd.none )
+
+        Ticked _ -&gt; ( { model | elapsedMs = model.elapsedMs + 100 }, Cmd.none )
+
+
+
+-- SUBSCRIPTIONS
+
+
+subscriptions : Model -&gt; Sub Msg
+subscriptions model =
+    if model.running then
+        Time.every 100 Ticked
+
+    else
+        Sub.none
+
+
+
+-- VIEW
+
+
+display : Int -&gt; String
+display ms =
+    String.fromInt (ms // 1000)
+        ++ "."
+        ++ String.fromInt (remainderBy 1000 ms // 100)
+        ++ " 秒"
+
+
+view : Model -&gt; Html Msg
+view model =
+    div [ class "app" ]
+        [ h1 [] [ text "ストップウォッチ" ]
+        , p [ class "count" ] [ text (display model.elapsedMs) ]
+        , div [ class "row" ]
+            [ button [ class "btn btn--primary", onClick StartStopPressed ]
+                [ text
+                    (if model.running then
+                        "ストップ"
+
+                     else
+                        "スタート"
+                    )
+                ]
+            , button [ class "btn btn--ghost", onClick ResetPressed ]
+                [ text "リセット" ]
+            ]
+        ]
+
+
+
+-- MAIN
+
+
+main : Program () Model Msg
+main =
+    Browser.element
+        { init = init
+        , update = update
+        , view = view
+        , subscriptions = subscriptions
+        }</code></pre>
+
+<p>
+  <code>Ticked _</code> の <code>_</code> は「Posix値は使わない」という意思表示です(<a href="04-branching.html#wildcard">4章</a>)。
+  時刻そのものではなく「100ms経った」という事実だけを使い、<code>elapsedMs + 100</code> と足し込んでいます。
+</p>
+
+<h2 id="browser-events"><span class="h-no">12.5</span>Browser.Events — 他の購読源</h2>
+
+<p>時間以外の代表的な購読源が <code>Browser.Events</code> モジュールです:</p>
+
+<pre><code class="language-elm">import Browser.Events
+
+
+Browser.Events.onResize (\w h -> WindowResized w h)   -- ウィンドウサイズ変更
+Browser.Events.onKeyDown keyDecoder                    -- キー入力(Decoderが要る!)
+Browser.Events.onAnimationFrame Ticked                 -- 描画フレームごと</code></pre>
+
+<p>
+  複数を同時に購読したいときは <code>Sub.batch [ subA, subB ]</code> で束ねます。
+  <code>onKeyDown</code> に「Decoder」という見慣れない型が出てきました——
+  「JSの世界から届く値を検証して取り込む」ための道具で、まさに<a href="13-http.html#decoder">次章</a>の主役です。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 12</span>
+  <ol>
+    <li>刻みを100msから10msに変えて、<code>display</code> を「0.00 秒」形式(小数2桁)に改造する(<code>remainderBy</code> の使い方が変わる)。</li>
+    <li>「ラップ」ボタンを追加し、押した時点の表示を <code>laps : List String</code> に積んで一覧表示する(Msg追加→update→viewの型どおりの手順で。<code>List.map</code> で <code>li</code> を並べる)。</li>
+    <li><code>subscriptions</code> を <code>\_ -&gt; Time.every 100 Ticked</code>(常時購読)に変えて動かし、何が壊れるかを観察してから元に戻す(「購読を状態で切る」ことの意味が分かる)。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="11-effects.html"><span class="dir">← 前へ</span>11 副作用とCmd</a>
+  <a href="13-http.html" class="pager__next"><span class="dir">次へ →</span>13 HTTPとJSONデコード</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
+</body>
+</html>

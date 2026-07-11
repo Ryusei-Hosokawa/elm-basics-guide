@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 TEA入門 — カウンター | Elm基礎 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm基礎 <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-language.html"><span class="no">01</span> Elmという言語</a></li>
+    <li><a href="02-compiler.html"><span class="no">02</span> コンパイラと友達になる</a></li>
+  </ol>
+  <p class="sidebar__group">言語コア</p>
+  <ol>
+    <li><a href="03-functions.html"><span class="no">03</span> 値・関数・パイプライン</a></li>
+    <li><a href="04-branching.html"><span class="no">04</span> 式とパターンマッチ</a></li>
+    <li><a href="05-custom-types.html"><span class="no">05</span> カスタム型とMaybe/Result</a></li>
+    <li><a href="06-collections.html"><span class="no">06</span> コレクション</a></li>
+    <li><a href="07-recursion.html"><span class="no">07</span> 再帰 — forのない世界</a></li>
+    <li><a href="08-records-modules.html"><span class="no">08</span> レコードとモジュール</a></li>
+  </ol>
+  <p class="sidebar__group">The Elm Architecture</p>
+  <ol>
+    <li><a href="09-tea.html"><span class="no">09</span> TEA入門 — カウンター</a></li>
+    <li><a href="10-forms.html"><span class="no">10</span> フォームと状態設計</a></li>
+    <li><a href="11-effects.html"><span class="no">11</span> 副作用とCmd</a></li>
+    <li><a href="12-subscriptions.html"><span class="no">12</span> Sub — 外界を購読する</a></li>
+    <li><a href="13-http.html"><span class="no">13</span> HTTPとJSONデコード</a></li>
+    <li><a href="14-ports.html"><span class="no">14</span> Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実践への橋</p>
+  <ol>
+    <li><a href="15-testing.html"><span class="no">15</span> elm-testとデバッグ</a></li>
+    <li><a href="16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
+    <li><a href="17-next.html"><span class="no">17</span> 次の一歩</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../index.html#apps">▶ ミニアプリ一覧</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / The Elm Architecture</p>
+<span class="chapter-tag">CHAPTER 09</span>
+<h1>The Elm Architecture 入門 — カウンターを一周する</h1>
+<p class="lead">
+ElmのアプリはすべてModel・Msg・update・viewの4点セット。ボタンを押してから画面が変わるまでの一方通行サイクルを、最小のアプリで体に入れます。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#big-picture">全体像 — 一方通行のサイクル</a></li>
+    <li><a href="#sandbox">Browser.sandbox — 部品を渡すと配線される</a></li>
+    <li><a href="#model">Model — 状態はここに全部</a></li>
+    <li><a href="#msg-update">MsgとUpdate — 出来事と遷移</a></li>
+    <li><a href="#view">view — Modelの写像</a></li>
+    <li><a href="#full-code">全コード</a></li>
+    <li><a href="#run">動かす・改造する</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="big-picture"><span class="h-no">9.1</span>全体像 — 一方通行のサイクル</h2>
+
+<p>
+  フロントエンドの本体問題は「状態と画面の同期」です。JSでは <code>addEventListener</code> とDOM書き換えが
+  あちこちに散らばりがちですが、Elmでは<strong>The Elm Architecture(TEA)</strong>という1つの型に全アプリが従います。
+  ReduxやVuexの原型になった、一方通行のサイクルです。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 460" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The Elm Architectureの一方向サイクル: Modelをviewが読んで画面を描き、ユーザーの操作がMsgとしてupdateに届き、updateが新しいModelを作って再びviewが描き直す">
+  <defs>
+    <marker id="t1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+
+  <rect x="30" y="180" width="160" height="76" rx="12" fill="#24283b" stroke="#bb9af7" stroke-width="1.5"/>
+  <text x="110" y="212" text-anchor="middle" fill="#bb9af7" font-size="15" font-weight="bold">Model</text>
+  <text x="110" y="236" text-anchor="middle" fill="#a9b1d6" font-size="11.5">アプリの全状態</text>
+
+  <rect x="280" y="30" width="160" height="76" rx="12" fill="#24283b" stroke="#7aa2f7" stroke-width="1.5"/>
+  <text x="360" y="62" text-anchor="middle" fill="#7aa2f7" font-size="15" font-weight="bold">view</text>
+  <text x="360" y="86" text-anchor="middle" fill="#a9b1d6" font-size="11.5">Model → Html Msg</text>
+
+  <rect x="530" y="180" width="160" height="76" rx="12" fill="#24283b" stroke="#7dcfff" stroke-width="1.5"/>
+  <text x="610" y="212" text-anchor="middle" fill="#7dcfff" font-size="15" font-weight="bold">画面(DOM)</text>
+  <text x="610" y="236" text-anchor="middle" fill="#a9b1d6" font-size="11.5">ユーザーが操作する</text>
+
+  <rect x="410" y="350" width="150" height="76" rx="12" fill="#24283b" stroke="#e0af68" stroke-width="1.5"/>
+  <text x="485" y="382" text-anchor="middle" fill="#e0af68" font-size="15" font-weight="bold">Msg</text>
+  <text x="485" y="406" text-anchor="middle" fill="#a9b1d6" font-size="11.5">出来事を表す値</text>
+
+  <rect x="160" y="350" width="150" height="76" rx="12" fill="#24283b" stroke="#9ece6a" stroke-width="1.5"/>
+  <text x="235" y="382" text-anchor="middle" fill="#9ece6a" font-size="15" font-weight="bold">update</text>
+  <text x="235" y="406" text-anchor="middle" fill="#a9b1d6" font-size="11.5">Msg → Model → Model</text>
+
+  <line x1="172" y1="176" x2="290" y2="94" stroke="#565f89" stroke-width="1.5" marker-end="url(#t1)"/>
+  <text x="204" y="118" fill="#a9b1d6" font-size="12">① Modelを渡す</text>
+
+  <line x1="448" y1="94" x2="566" y2="176" stroke="#565f89" stroke-width="1.5" marker-end="url(#t1)"/>
+  <text x="512" y="118" fill="#a9b1d6" font-size="12">② Htmlを描画</text>
+
+  <line x1="596" y1="260" x2="516" y2="344" stroke="#565f89" stroke-width="1.5" marker-end="url(#t1)"/>
+  <text x="566" y="312" fill="#a9b1d6" font-size="12">③ 操作で発生</text>
+
+  <line x1="406" y1="388" x2="314" y2="388" stroke="#565f89" stroke-width="1.5" marker-end="url(#t1)"/>
+  <text x="360" y="374" text-anchor="middle" fill="#a9b1d6" font-size="12">④ 届ける</text>
+
+  <line x1="204" y1="344" x2="122" y2="262" stroke="#565f89" stroke-width="1.5" marker-end="url(#t1)"/>
+  <text x="118" y="316" fill="#a9b1d6" font-size="12">⑤ 新しいModel</text>
+
+  <text x="360" y="222" text-anchor="middle" fill="#565f89" font-size="12.5" font-weight="bold">Elmランタイムが</text>
+  <text x="360" y="242" text-anchor="middle" fill="#565f89" font-size="12.5" font-weight="bold">すべての矢印を運ぶ</text>
+</svg>
+<figcaption>TEAの一方向サイクル。あなたが書くのは Model・Msg・update・view の4部品だけで、矢印(配線)は全部ランタイムの仕事</figcaption>
+</figure>
+
+<p>
+  重要なのは矢印が<strong>一方向にしか流れない</strong>こと。画面がModelを直接書き換える道も、
+  updateがDOMを直接触る道も存在しません。だから「どこで状態が変わったか分からない」が起きません。
+  まずは下のシミュレータで、1クリックがサイクルを一周する様子を見てください。
+</p>
+
+<div class="widget" data-widget="tea-sim" id="widget-tea-sim">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">TEAサイクル・シミュレータ</span></div>
+  <p class="widget__desc">上のカウンターを操作すると、view→Msg→update→Model の一方向サイクルが1ステップずつ光って一周します。+でも−でも必ず同じ経路を通ることを確認してください。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
+
+<h2 id="sandbox"><span class="h-no">9.2</span>Browser.sandbox — 部品を渡すと配線される</h2>
+
+<p>4部品をランタイムに渡す一番小さな窓口が <code>Browser.sandbox</code> です:</p>
+
+<pre><code class="language-elm">main : Program () Model Msg
+main = Browser.sandbox { init = init, update = update, view = view }</code></pre>
+
+<p>
+  <code>init</code>(最初のModel)・<code>update</code>・<code>view</code> をレコードで渡すだけ。
+  イベント登録も再描画も差分更新も、すべてランタイムが引き受けます。
+  「sandbox(砂場)」の名の通り外界(HTTP・乱数・時刻)とは通信できない密閉環境で、
+  <strong>Modelとviewの往復だけで完結するアプリ</strong>用です。外界への扉は<a href="11-effects.html">11章のBrowser.element</a>で開きます。
+</p>
+
+<h2 id="model"><span class="h-no">9.3</span>Model — 状態はここに全部</h2>
+
+<pre><code class="language-elm">type alias Model = Int
+
+
+init : Model
+init = 0</code></pre>
+
+<p>
+  カウンターの状態は「今の数」だけなので、Modelは <code>Int</code> で十分です。
+  ポイントは大きさではなく<strong>唯一性</strong>——アプリの状態はこの1つの値に全部入っていて、
+  他のどこにも隠れた状態がありません。「画面がおかしい」ときに見る場所は常に1箇所です
+  (この原則は<a href="16-patterns.html#single-source">16章</a>で設計論として再訪します)。
+</p>
+
+<h2 id="msg-update"><span class="h-no">9.4</span>MsgとUpdate — 出来事と遷移</h2>
+
+<p>
+  <strong>Msgは「起きた出来事」に付ける名前</strong>です。正体は<a href="05-custom-types.html#define">5章のカスタム型</a>そのもの:
+</p>
+
+<pre><code class="language-elm">type Msg
+    = Increment
+    | Decrement
+    | Reset
+
+
+update : Msg -> Model -> Model
+update msg model =
+    case msg of
+        Increment -> model + 1
+
+        Decrement -> model - 1
+
+        Reset -> 0</code></pre>
+
+<p>
+  <code>update</code> は「出来事と現在のModelを受け取り、<strong>次のModelを返す</strong>」だけの純粋関数です。
+  DOMも触らず、何も破壊しません。そして<code>case</code>の網羅性チェックがここで効きます——
+  <strong>Msgを増やしたのに対応を書き忘れる、が構造的に不可能</strong>。
+  「アプリで起こりうる出来事の一覧」と「それぞれへの対応」が、常にこの1関数に揃っています。
+</p>
+
+<h2 id="view"><span class="h-no">9.5</span>view — Modelの写像</h2>
+
+<pre><code class="language-elm">view : Model -> Html Msg
+view model =
+    div [ class "app" ]
+        [ h1 [] [ text "カウンター" ]
+        , div [ class "row" ]
+            [ button [ class "btn", onClick Decrement ] [ text "−" ]
+            , span [ class "count" ] [ text (String.fromInt model) ]
+            , button [ class "btn btn--primary", onClick Increment ] [ text "+" ]
+            ]
+        , button [ class "btn btn--ghost", onClick Reset ] [ text "リセット" ]
+        ]</code></pre>
+
+<ul>
+  <li>HTMLはテンプレートではなく<strong>関数呼び出し</strong>です。<code>div [ 属性リスト ] [ 子要素リスト ]</code> の形が全要素で共通</li>
+  <li><code>onClick Increment</code> は「クリックされたら<code>Increment</code>を発生させよ」という<strong>宣言</strong>。ハンドラ関数もDOM操作も書かない</li>
+  <li>返り値の型 <code>Html Msg</code> は「<code>Msg</code>型の出来事を発生させうるHTML」の意味。viewが違う型のMsgを発生させようとすると型エラー</li>
+</ul>
+
+<p>
+  viewは「現在のModelを画面に写す」<strong>写像</strong>です。Modelが同じなら画面も必ず同じ。
+  「+を押したら数字の表示を更新して…」という手続きはどこにもなく、
+  <strong>「Modelがこうなら画面はこう」だけを書きます</strong>。更新の段取りはランタイムの仕事です。
+</p>
+
+<h2 id="full-code"><span class="h-no">9.6</span>全コード</h2>
+
+<p>
+  部品が出揃ったので、全53行を上から読み下してください。
+  <code>-- MODEL</code> → <code>-- UPDATE</code> → <code>-- VIEW</code> → <code>-- MAIN</code> の節順は、Elmコミュニティ共通の整理術です。
+  実物は <a href="../examples/counter/index.html">ミニアプリ「カウンター」</a>で動かせます。
+</p>
+
+<span class="file-label">examples/counter/src/Main.elm</span>
+<pre><code class="language-elm">module Main exposing (main)
+
+{-| 第9章: The Elm Architecture 入門 — 最小のTEAアプリ。
+
+Model(状態)・Msg(出来事)・update(遷移)・view(描画)の
+4点セットだけでできている。
+
+-}
+
+import Browser
+import Html exposing (Html, button, div, h1, span, text)
+import Html.Attributes exposing (class)
+import Html.Events exposing (onClick)
+
+
+
+-- MODEL
+
+
+type alias Model = Int
+
+
+init : Model
+init = 0
+
+
+
+-- UPDATE
+
+
+type Msg
+    = Increment
+    | Decrement
+    | Reset
+
+
+update : Msg -&gt; Model -&gt; Model
+update msg model =
+    case msg of
+        Increment -&gt; model + 1
+
+        Decrement -&gt; model - 1
+
+        Reset -&gt; 0
+
+
+
+-- VIEW
+
+
+view : Model -&gt; Html Msg
+view model =
+    div [ class "app" ]
+        [ h1 [] [ text "カウンター" ]
+        , div [ class "row" ]
+            [ button [ class "btn", onClick Decrement ] [ text "−" ]
+            , span [ class "count" ] [ text (String.fromInt model) ]
+            , button [ class "btn btn--primary", onClick Increment ] [ text "+" ]
+            ]
+        , button [ class "btn btn--ghost", onClick Reset ] [ text "リセット" ]
+        ]
+
+
+
+-- MAIN
+
+
+main : Program () Model Msg
+main = Browser.sandbox { init = init, update = update, view = view }</code></pre>
+
+<div class="callout callout--note">
+  <span class="callout__label">表示上の注記</span>
+  <p>
+    このガイドの掲載コードは読みやすさのため、短い定義を「<code>=</code> / <code>-&gt;</code> の同一行」に詰めて表示しています。
+    <code>examples/</code> のソース本体はelm-format標準のまま(本体は1行下げ)です。
+  </p>
+</div>
+
+<h2 id="run"><span class="h-no">9.7</span>動かす・改造する</h2>
+
+<p>
+  <a href="../examples/counter/index.html">同梱のカウンター</a>はビルド済み(<code>elm.js</code>)なのでそのまま動きます。
+  改造して遊ぶには <code>examples/counter/</code> で:
+</p>
+
+<pre><code class="language-elm">elm make src/Main.elm --output=elm.js
+-- 成功したらブラウザをリロードするだけ</code></pre>
+
+<p>
+  <code>index.html</code> は生成された <code>elm.js</code> を読み込んで <code>Elm.Main.init(...)</code> を呼ぶだけの器です。
+  「編集 → <code>elm make</code> → リロード」が、このガイド後半の基本ループになります。
+  エラーが出たら<a href="02-compiler.html">2章</a>の読み方で。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 9</span>
+  <ol>
+    <li>「+10」ボタンを追加する。手順は必ず <strong>Msg追加 → コンパイル → updateの網羅漏れエラーを直す → viewにボタン追加</strong> の順で。コンパイラが次にやることを教えてくれる感覚を味わう。</li>
+    <li>逆に <code>Reset</code> をMsgから消してコンパイルし、update・viewのどこが順に怒られるかを観察してから元に戻す。</li>
+    <li>Modelを <code>type alias Model = { count : Int, resets : Int }</code> に変えて「リセットした回数」も表示する(<a href="08-records-modules.html#access-update">8章の更新構文</a>の実戦)。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="08-records-modules.html"><span class="dir">← 前へ</span>08 レコードとモジュール</a>
+  <a href="10-forms.html" class="pager__next"><span class="dir">次へ →</span>10 フォームと状態設計</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
+</body>
+</html>

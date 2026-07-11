@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 コレクション | Elm基礎 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm基礎 <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-language.html"><span class="no">01</span> Elmという言語</a></li>
+    <li><a href="02-compiler.html"><span class="no">02</span> コンパイラと友達になる</a></li>
+  </ol>
+  <p class="sidebar__group">言語コア</p>
+  <ol>
+    <li><a href="03-functions.html"><span class="no">03</span> 値・関数・パイプライン</a></li>
+    <li><a href="04-branching.html"><span class="no">04</span> 式とパターンマッチ</a></li>
+    <li><a href="05-custom-types.html"><span class="no">05</span> カスタム型とMaybe/Result</a></li>
+    <li><a href="06-collections.html"><span class="no">06</span> コレクション</a></li>
+    <li><a href="07-recursion.html"><span class="no">07</span> 再帰 — forのない世界</a></li>
+    <li><a href="08-records-modules.html"><span class="no">08</span> レコードとモジュール</a></li>
+  </ol>
+  <p class="sidebar__group">The Elm Architecture</p>
+  <ol>
+    <li><a href="09-tea.html"><span class="no">09</span> TEA入門 — カウンター</a></li>
+    <li><a href="10-forms.html"><span class="no">10</span> フォームと状態設計</a></li>
+    <li><a href="11-effects.html"><span class="no">11</span> 副作用とCmd</a></li>
+    <li><a href="12-subscriptions.html"><span class="no">12</span> Sub — 外界を購読する</a></li>
+    <li><a href="13-http.html"><span class="no">13</span> HTTPとJSONデコード</a></li>
+    <li><a href="14-ports.html"><span class="no">14</span> Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実践への橋</p>
+  <ol>
+    <li><a href="15-testing.html"><span class="no">15</span> elm-testとデバッグ</a></li>
+    <li><a href="16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
+    <li><a href="17-next.html"><span class="no">17</span> 次の一歩</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../index.html#apps">▶ ミニアプリ一覧</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 言語コア</p>
+<span class="chapter-tag">CHAPTER 06</span>
+<h1>コレクション — List・Dict・Set・Array</h1>
+<p class="lead">
+forループの代わりに、map・filter・foldがリストを丸ごと変換します。4つのコレクションの個性と使い分けまで一気に。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#list">List — 基本のコレクション</a></li>
+    <li><a href="#transform">map / filter — 変換と選別</a></li>
+    <li><a href="#fold">fold — 畳み込みですべてを作る</a></li>
+    <li><a href="#dict">Dict — キーで引く</a></li>
+    <li><a href="#set">Set — 重複のない集まり</a></li>
+    <li><a href="#array">Array — 添字でアクセス</a></li>
+    <li><a href="#choose">使い分けの指針</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="list"><span class="h-no">6.1</span>List — 基本のコレクション</h2>
+
+<p>
+  Elmで「たくさんの値」といえばまず <code>List</code> です。同じ型の値だけを並べられます
+  (<code>[ 1, "a" ]</code> はコンパイルエラー——だから「リストの中身の型」を常に信じられます)。
+</p>
+
+<pre><code class="language-elm">numbers = [ 3, 1, 4 ]
+
+zeroFirst = 0 :: numbers      -- [0, 3, 1, 4](:: は先頭に追加)
+
+List.length numbers           -- 3
+List.member 4 numbers         -- True
+List.sort numbers             -- [1, 3, 4]
+List.range 1 5                -- [1, 2, 3, 4, 5]
+List.head numbers             -- Just 3(空かもしれないのでMaybe!)</code></pre>
+
+<p>
+  内部は<strong>単方向の連結リスト</strong>です。先頭への追加(<code>::</code>)と先頭からの分解が得意で、
+  <code>numbers[2]</code> のような添字アクセスのAPIは<em>そもそもありません</em>。
+  <code>List.head</code> が <code>Maybe</code>(<a href="05-custom-types.html#maybe">前章</a>)を返すのは、空リストの可能性に必ず備えさせるためです。
+</p>
+
+<h2 id="transform"><span class="h-no">6.2</span>map / filter — 変換と選別</h2>
+
+<p>forで回して詰め替える代わりに、「リスト全体をこう変える」と宣言します。JSの配列メソッドとほぼ同じ感覚です。</p>
+
+<div class="compare">
+  <div>
+    <h4>JavaScript</h4>
+    <pre><code class="language-js">[3, 1, 4]
+  .filter(n => n % 2 === 1)
+  .map(n => n * 10);
+// [30, 10]</code></pre>
+  </div>
+  <div>
+    <h4>Elm</h4>
+    <pre><code class="language-elm">[ 3, 1, 4 ]
+    |> List.filter (\n -> modBy 2 n == 1)
+    |> List.map (\n -> n * 10)
+
+-- [30, 10]</code></pre>
+  </div>
+</div>
+
+<p>
+  <a href="03-functions.html#pipeline">3章のパイプライン</a>がここで本領を発揮します。
+  <code>List.filter 条件</code> も <code>List.map 変換</code> も「リスト待ちの関数」(部分適用)なので、
+  <code>|&gt;</code> で上から下へ素直につながります。もちろん<strong>元のリストは無傷</strong>で、毎回新しいリストが返ります。
+  2本のリストを組み合わせる <code>List.map2</code>、添字も欲しいときの <code>List.indexedMap</code> も覚えておくと便利です。
+</p>
+
+<h2 id="fold"><span class="h-no">6.3</span>fold — 畳み込みですべてを作る</h2>
+
+<p>
+  <code>map</code> はリストの形(要素数)を保ちますが、「合計」「最大値」のように<strong>リストを1つの値に潰す</strong>操作が <code>fold</code>(畳み込み)です。
+  JSの <code>reduce</code> に相当します。
+</p>
+
+<div class="compare">
+  <div>
+    <h4>JavaScript</h4>
+    <pre><code class="language-js">[3, 1, 4].reduce(
+  (acc, x) => acc + x,
+  0
+);
+// 8</code></pre>
+  </div>
+  <div>
+    <h4>Elm</h4>
+    <pre><code class="language-elm">List.foldl (+) 0 [ 3, 1, 4 ]
+
+-- 8</code></pre>
+  </div>
+</div>
+
+<pre><code class="language-elm">List.foldl : (a -> b -> b) -> b -> List a -> b
+--            混ぜ込む関数     初期値   入力     結果</code></pre>
+
+<p>
+  読み方は「初期値 <code>b</code> から始めて、要素 <code>a</code> を1つずつ <code>b</code> に混ぜ込んでいく」。
+  <code>List.sum</code> も <code>List.maximum</code> も、実はfoldの特殊化にすぎません。下の装置で「混ぜ込み」の1歩ずつを見てください。
+</p>
+
+<div class="widget" data-widget="fold-stepper" id="widget-fold-stepper">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">fold ステッパー</span></div>
+  <p class="widget__desc">「1要素たたむ」を押すたびに、リスト先頭の要素が acc に混ぜ込まれていきます。3つの畳み込みを切り替えて、同じ仕組みが合計・最大値・逆順リストになることを確認してください。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
+
+<p>
+  3つ目の <code>List.foldl (::) []</code> は要注目です。先頭に積みながら畳むので<strong>結果が逆順</strong>になる——
+  つまり <code>foldl</code> が「前から順に」処理していることが結果から見えます。
+  末尾から畳む <code>List.foldr</code> もあり、リストを組み立て直す用途(<a href="07-recursion.html#fold-connection">次章</a>)ではこちらが活躍します。
+</p>
+
+<h2 id="dict"><span class="h-no">6.4</span>Dict — キーで引く</h2>
+
+<p>「名前→点数」のような対応表には <code>Dict</code>(辞書)を使います。</p>
+
+<pre><code class="language-elm">import Dict exposing (Dict)
+
+
+scores : Dict String Int
+scores =
+    Dict.fromList [ ( "すずき", 90 ), ( "さとう", 75 ) ]
+
+
+Dict.get "すずき" scores          -- Just 90
+Dict.get "たなか" scores          -- Nothing(無いキーはMaybeで表現)
+
+Dict.insert "たなか" 60 scores    -- 追加された新しいDictが返る
+Dict.remove "さとう" scores       -- 取り除かれた新しいDictが返る</code></pre>
+
+<p>
+  JSのオブジェクトやMapと違い、「存在しないキー」が <code>undefined</code> ではなく
+  <code>Nothing</code> という<em>正面から扱わされる値</em>で返るのが要点です。
+  なおキーにできるのは <code>comparable</code>(Int・Float・String・Char・それらのタプル/リスト)だけで、レコードやカスタム型はキーにできません。
+</p>
+
+<h2 id="set"><span class="h-no">6.5</span>Set — 重複のない集まり</h2>
+
+<pre><code class="language-elm">import Set exposing (Set)
+
+
+tags : Set String
+tags =
+    Set.fromList [ "elm", "js", "elm" ]    -- 重複は自動で消える
+
+
+Set.member "elm" tags     -- True
+Set.size tags             -- 2
+Set.insert "css" tags     -- 追加された新しいSet</code></pre>
+
+<p>
+  「所属しているか?」の判定と重複排除が仕事です。<code>Set.union</code> / <code>Set.intersect</code> / <code>Set.diff</code> の集合演算も揃っています。
+  リストの重複排除は <code>Set.fromList &gt;&gt; Set.toList</code> が定番イディオムです(要素は <code>comparable</code> 限定)。
+</p>
+
+<h2 id="array"><span class="h-no">6.6</span>Array — 添字でアクセス</h2>
+
+<pre><code class="language-elm">import Array exposing (Array)
+
+
+weekdays : Array String
+weekdays =
+    Array.fromList [ "月", "火", "水" ]
+
+
+Array.get 1 weekdays              -- Just "火"
+Array.get 9 weekdays              -- Nothing(範囲外もMaybe)
+Array.set 0 "祝" weekdays         -- 置き換えた新しいArray
+Array.push "木" weekdays          -- 末尾に追加</code></pre>
+
+<p>
+  「n番目を頻繁に読み書きする」ならArrayです。Listと違って添字アクセスが高速で、
+  範囲外アクセスは例外ではなく <code>Nothing</code>。
+  ただしElmの日常でArrayの出番は意外と少なく、<strong>迷ったらList</strong>で始めて困ってから乗り換えれば十分です。
+</p>
+
+<h2 id="choose"><span class="h-no">6.7</span>使い分けの指針</h2>
+
+<div class="table-scroll">
+<table>
+  <tr><th>やりたいこと</th><th>選ぶ</th><th>代表API</th></tr>
+  <tr><td>順番に全部を処理する / 変換パイプライン</td><td><strong>List</strong></td><td>map, filter, foldl, sort</td></tr>
+  <tr><td>キーで値を引く・対応表</td><td><strong>Dict</strong></td><td>get, insert, update, remove</td></tr>
+  <tr><td>重複を許さない・所属判定・集合演算</td><td><strong>Set</strong></td><td>member, union, intersect, diff</td></tr>
+  <tr><td>添字でランダムアクセス</td><td><strong>Array</strong></td><td>get, set, push</td></tr>
+</table>
+</div>
+
+<p>
+  4つとも<strong>イミュータブル</strong>で、「変更」は常に新しいコレクションを返します。
+  そして「無いかもしれない」箇所(head・get)は必ず <code>Maybe</code>。
+  前章のカスタム型が、コレクションAPIの隅々まで貫かれているのが見えたでしょうか。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 6</span>
+  <ol>
+    <li><code>List.range 1 100</code> から3の倍数だけ選び、それぞれ2乗して合計する式をパイプライン1本で書く(まず答えを予想してからreplで確認)。</li>
+    <li>ウィジェットの3つ目 <code>List.foldl (::) []</code> をreplで再現し、<code>List.reverse</code> の結果と比較する。次に <code>foldl</code> を <code>foldr</code> に変えると何が返るか予想して確かめる。</li>
+    <li><code>lookup : String -&gt; Dict String Int -&gt; Int</code>(見つからなければ0)を <code>Dict.get</code> と <code>Maybe.withDefault</code> で書く。書けたら公式ドキュメントで <code>Dict.update</code> を調べ、点数に+5する関数に挑戦する。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="05-custom-types.html"><span class="dir">← 前へ</span>05 カスタム型とMaybe/Result</a>
+  <a href="07-recursion.html" class="pager__next"><span class="dir">次へ →</span>07 再帰 — forのない世界</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
+</body>
+</html>

@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 HTTPとJSONデコード | Elm基礎 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm基礎 <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-language.html"><span class="no">01</span> Elmという言語</a></li>
+    <li><a href="02-compiler.html"><span class="no">02</span> コンパイラと友達になる</a></li>
+  </ol>
+  <p class="sidebar__group">言語コア</p>
+  <ol>
+    <li><a href="03-functions.html"><span class="no">03</span> 値・関数・パイプライン</a></li>
+    <li><a href="04-branching.html"><span class="no">04</span> 式とパターンマッチ</a></li>
+    <li><a href="05-custom-types.html"><span class="no">05</span> カスタム型とMaybe/Result</a></li>
+    <li><a href="06-collections.html"><span class="no">06</span> コレクション</a></li>
+    <li><a href="07-recursion.html"><span class="no">07</span> 再帰 — forのない世界</a></li>
+    <li><a href="08-records-modules.html"><span class="no">08</span> レコードとモジュール</a></li>
+  </ol>
+  <p class="sidebar__group">The Elm Architecture</p>
+  <ol>
+    <li><a href="09-tea.html"><span class="no">09</span> TEA入門 — カウンター</a></li>
+    <li><a href="10-forms.html"><span class="no">10</span> フォームと状態設計</a></li>
+    <li><a href="11-effects.html"><span class="no">11</span> 副作用とCmd</a></li>
+    <li><a href="12-subscriptions.html"><span class="no">12</span> Sub — 外界を購読する</a></li>
+    <li><a href="13-http.html"><span class="no">13</span> HTTPとJSONデコード</a></li>
+    <li><a href="14-ports.html"><span class="no">14</span> Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実践への橋</p>
+  <ol>
+    <li><a href="15-testing.html"><span class="no">15</span> elm-testとデバッグ</a></li>
+    <li><a href="16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
+    <li><a href="17-next.html"><span class="no">17</span> 次の一歩</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../index.html#apps">▶ ミニアプリ一覧</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / The Elm Architecture</p>
+<span class="chapter-tag">CHAPTER 13</span>
+<h1>HTTPとJSONデコード — 落ちない通信</h1>
+<p class="lead">
+通信は失敗する。JSONは思った形で来ない。それでも落ちないアプリを作る Http・Decoder・カスタム型の三点セットです。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#flow">通信もCmd — 全体の流れ</a></li>
+    <li><a href="#request">Http.get — リクエストを作る</a></li>
+    <li><a href="#decoder">Decoder — JSONの検問所</a></li>
+    <li><a href="#error">Http.Error — 失敗の5パターン</a></li>
+    <li><a href="#state-type">通信状態はカスタム型で</a></li>
+    <li><a href="#full-code">全コード</a></li>
+    <li><a href="#run-note">動かすときの注意 — file://では動かない</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="flow"><span class="h-no">13.1</span>通信もCmd — 全体の流れ</h2>
+
+<p>
+  HTTPリクエストも乱数と同じ<strong>副作用</strong>なので、仕組みは<a href="11-effects.html#flow">11章のCmd往復</a>そのままです。
+  違いは、帰り道に<strong>検問所(Decoder)</strong>が挟まり、結果が<strong>Result</strong>(<a href="05-custom-types.html#result">5章</a>)で届くこと。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="HTTPの流れ: updateがfetchTipsというCmdを返し、ランタイムがGETし、レスポンスはDecoderで検証されてGotTipsのOkまたはErrとしてupdateに届く">
+  <defs>
+    <marker id="hx1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+
+  <rect x="30" y="125" width="140" height="80" rx="12" fill="#24283b" stroke="#9ece6a" stroke-width="1.5"/>
+  <text x="100" y="160" text-anchor="middle" fill="#9ece6a" font-size="14" font-weight="bold">update</text>
+  <text x="100" y="182" text-anchor="middle" fill="#a9b1d6" font-size="11">純粋な世界</text>
+
+  <rect x="250" y="40" width="180" height="64" rx="12" fill="#24283b" stroke="#e0af68" stroke-width="1.5"/>
+  <text x="340" y="67" text-anchor="middle" fill="#e0af68" font-size="13.5" font-weight="bold">ランタイム</text>
+  <text x="340" y="88" text-anchor="middle" fill="#a9b1d6" font-size="11">通信を代行</text>
+
+  <rect x="520" y="40" width="170" height="64" rx="12" fill="#24283b" stroke="#7dcfff" stroke-width="1.5"/>
+  <text x="605" y="67" text-anchor="middle" fill="#7dcfff" font-size="13.5" font-weight="bold">サーバー</text>
+  <text x="605" y="88" text-anchor="middle" fill="#a9b1d6" font-size="11" font-family="monospace">tips.json</text>
+
+  <rect x="250" y="226" width="180" height="64" rx="12" fill="#24283b" stroke="#bb9af7" stroke-width="1.5"/>
+  <text x="340" y="253" text-anchor="middle" fill="#bb9af7" font-size="13.5" font-weight="bold">Decoder(検問)</text>
+  <text x="340" y="274" text-anchor="middle" fill="#a9b1d6" font-size="11">形を検証して変換</text>
+
+  <line x1="174" y1="136" x2="244" y2="86" stroke="#565f89" stroke-width="1.5" marker-end="url(#hx1)"/>
+  <text x="176" y="102" fill="#a9b1d6" font-size="12">① Cmd: fetchTips</text>
+
+  <line x1="434" y1="72" x2="514" y2="72" stroke="#565f89" stroke-width="1.5" marker-end="url(#hx1)"/>
+  <text x="474" y="58" text-anchor="middle" fill="#a9b1d6" font-size="12">② GET</text>
+
+  <line x1="595" y1="108" x2="437" y2="242" stroke="#565f89" stroke-width="1.5" marker-end="url(#hx1)"/>
+  <text x="530" y="188" fill="#a9b1d6" font-size="12">③ JSONレスポンス</text>
+
+  <line x1="244" y1="242" x2="174" y2="196" stroke="#565f89" stroke-width="1.5" marker-end="url(#hx1)"/>
+  <text x="120" y="238" fill="#a9b1d6" font-size="12">④ GotTips (Ok/Err)</text>
+
+  <text x="360" y="318" text-anchor="middle" fill="#565f89" font-size="12.5">どの段階の失敗も、例外ではなく④のErrという「値」に化けて届く</text>
+</svg>
+<figcaption>HTTPの往復。帰り道の検問所(Decoder)を通ったデータだけがOkとしてupdateに届く</figcaption>
+</figure>
+
+<h2 id="request"><span class="h-no">13.2</span>Http.get — リクエストを作る</h2>
+
+<pre><code class="language-elm">fetchTips : Cmd Msg
+fetchTips =
+    Http.get
+        { url = "tips.json"
+        , expect = Http.expectJson GotTips tipsDecoder
+        }
+
+
+type Msg
+    = GotTips (Result Http.Error (List Tip))
+    | ReloadPressed</code></pre>
+
+<p>
+  <code>Http.get</code> は依頼書(Cmd)を作る関数です。<code>expect</code> フィールドが帰り道の設計図で、
+  <code>Http.expectJson GotTips tipsDecoder</code> は
+  「レスポンスを <code>tipsDecoder</code> で検証・変換し、結果を <code>GotTips</code> に包んで届けよ」の意味。
+  だから <code>GotTips</code> が運ぶのは <code>Result Http.Error (List Tip)</code> ——
+  <strong>成功(検証済みデータ)か、失敗(理由)のどちらか</strong>です。
+</p>
+
+<h2 id="decoder"><span class="h-no">13.3</span>Decoder — JSONの検問所</h2>
+
+<p>
+  JSの <code>JSON.parse</code> は「何が返るか分からない値(any)」を生みますが、Elmは外から来たJSONを信用しません。
+  <strong>Decoder = 「期待する形」の宣言書</strong>を通過したデータだけが型付きの値になれます。
+  小さい部品を合成して作るのが流儀です:
+</p>
+
+<pre><code class="language-elm">-- 期待するJSON: { "tips": [ { "topic": "...", "body": "..." }, ... ] }
+
+type alias Tip =
+    { topic : String
+    , body : String
+    }
+
+
+tipDecoder : Decoder Tip
+tipDecoder =
+    Decode.map2 Tip
+        (Decode.field "topic" Decode.string)
+        (Decode.field "body" Decode.string)
+
+
+tipsDecoder : Decoder (List Tip)
+tipsDecoder = Decode.field "tips" (Decode.list tipDecoder)</code></pre>
+
+<ul>
+  <li><code>Decode.string</code> は「文字列であること」を検証する最小部品。<code>Decode.field "topic" …</code> で「このキーの中身」に絞る</li>
+  <li><code>Decode.map2 Tip 検証1 検証2</code> は「2つの検証がともに通ったら、結果を <code>Tip</code> に渡して組み立てよ」。
+    ここで渡している <code>Tip</code> は<a href="08-records-modules.html#alias-ctor">8章のaliasコンストラクタ関数</a>そのものです</li>
+  <li><code>Decode.list tipDecoder</code> で「この形の配列」に持ち上げる——部品の合成で任意の形に届きます</li>
+</ul>
+
+<p>
+  キーが無い・型が違う・配列じゃない——期待とのズレはすべて検問で止まり、
+  <strong>不正なデータがModelに入る道はありません</strong>。
+</p>
+
+<h2 id="error"><span class="h-no">13.4</span>Http.Error — 失敗の5パターン</h2>
+
+<p>失敗の理由は <code>Http.Error</code> というカスタム型で届きます。caseで5枝——網羅性チェックのおかげで<strong>「考えていない失敗」は存在できません</strong>:</p>
+
+<pre><code class="language-elm">describeError : Http.Error -> String
+describeError error =
+    case error of
+        Http.BadUrl url -> "URLが不正です: " ++ url
+
+        Http.Timeout -> "タイムアウトしました"
+
+        Http.NetworkError -> "ネットワークに繋がりません(file:// で直接開いていませんか?)"
+
+        Http.BadStatus status -> "サーバーエラー: " ++ String.fromInt status
+
+        Http.BadBody message -> "JSONの形が想定と違います: " ++ message</code></pre>
+
+<p>
+  <code>BadBody</code> がDecoderの検問落ちです。どの関門で止まるとどのErrになるのか、下の実験室で全パターン見てください。
+</p>
+
+<div class="widget" data-widget="http-lab" id="widget-http-lab">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">HTTP実験室 — 5つのシナリオ</span></div>
+  <p class="widget__desc">シナリオを切り替えると、リクエストがどの関門(送信・ステータス・パース・Decoder)で止まるかが変わります。どの失敗も例外ではなく GotTips (Err …) という値としてupdateに届く点に注目してください。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
+
+<h2 id="state-type"><span class="h-no">13.5</span>通信状態はカスタム型で</h2>
+
+<p>
+  <a href="05-custom-types.html#impossible">5章で予告した</a>設計がここで本番を迎えます。
+  このアプリのModelは、レコードですらありません:
+</p>
+
+<pre><code class="language-elm">type Model
+    = Loading                -- 読込中(まだデータはない)
+    | Loaded (List Tip)      -- 成功(データは必ずある)
+    | Failed String          -- 失敗(理由は必ずある)
+
+
+init : () -> ( Model, Cmd Msg )
+init _ = ( Loading, fetchTips )</code></pre>
+
+<p>
+  <code>{ isLoading : Bool, tips : List Tip, error : String }</code> のような設計だと
+  「読込中なのにエラーもある」「成功なのにデータが空文字」など<strong>ありえない状態</strong>が入り込みます。
+  カスタム型なら3状態しか存在せず、viewのcaseも自然に3枝になります。
+  また <code>init</code> が <code>fetchTips</code> を返している点にも注目——<strong>起動と同時に通信を依頼</strong>しています(11章の伏線回収)。
+</p>
+
+<h2 id="full-code"><span class="h-no">13.6</span>全コード</h2>
+
+<p>
+  実物は<a href="../examples/http-tips/index.html">ミニアプリ「Elm豆知識」</a>で(開き方は<a href="#run-note">次節</a>の注意を)。
+  Model→Decoder→update→viewの順で、これまでの全章の道具が総出演します。
+</p>
+
+<span class="file-label">examples/http-tips/src/Main.elm</span>
+<pre><code class="language-elm">module Main exposing (main)
+
+{-| 第13章: HTTPとJSONデコード。
+
+  - リクエストはCmd(依頼書)。結果は `Result Http.Error a` のMsgで届く
+  - レスポンスのJSONはDecoderで検証しながらElmの値に変換する
+  - 「読込中/成功/失敗」はboolの組み合わせではなくカスタム型で表す
+
+-}
+
+import Browser
+import Html exposing (Html, button, div, h1, li, p, text, ul)
+import Html.Attributes exposing (class)
+import Html.Events exposing (onClick)
+import Http
+import Json.Decode as Decode exposing (Decoder)
+
+
+
+-- MODEL
+
+
+type alias Tip =
+    { topic : String
+    , body : String
+    }
+
+
+{-| 通信の状態はカスタム型で。「読込中かつ失敗」のような
+矛盾した状態がそもそも作れない。
+-}
+type Model
+    = Loading
+    | Loaded (List Tip)
+    | Failed String
+
+
+init : () -&gt; ( Model, Cmd Msg )
+init _ = ( Loading, fetchTips )
+
+
+fetchTips : Cmd Msg
+fetchTips =
+    Http.get
+        { url = "tips.json"
+        , expect = Http.expectJson GotTips tipsDecoder
+        }
+
+
+
+-- DECODER
+
+
+tipsDecoder : Decoder (List Tip)
+tipsDecoder = Decode.field "tips" (Decode.list tipDecoder)
+
+
+tipDecoder : Decoder Tip
+tipDecoder =
+    Decode.map2 Tip
+        (Decode.field "topic" Decode.string)
+        (Decode.field "body" Decode.string)
+
+
+
+-- UPDATE
+
+
+type Msg
+    = GotTips (Result Http.Error (List Tip))
+    | ReloadPressed
+
+
+update : Msg -&gt; Model -&gt; ( Model, Cmd Msg )
+update msg _ =
+    case msg of
+        GotTips (Ok tips) -&gt; ( Loaded tips, Cmd.none )
+
+        GotTips (Err error) -&gt; ( Failed (describeError error), Cmd.none )
+
+        ReloadPressed -&gt; ( Loading, fetchTips )
+
+
+describeError : Http.Error -&gt; String
+describeError error =
+    case error of
+        Http.BadUrl url -&gt; "URLが不正です: " ++ url
+
+        Http.Timeout -&gt; "タイムアウトしました"
+
+        Http.NetworkError -&gt; "ネットワークに繋がりません(file:// で直接開いていませんか?)"
+
+        Http.BadStatus status -&gt; "サーバーエラー: " ++ String.fromInt status
+
+        Http.BadBody message -&gt; "JSONの形が想定と違います: " ++ message
+
+
+
+-- VIEW
+
+
+view : Model -&gt; Html Msg
+view model =
+    div [ class "app" ]
+        [ h1 [] [ text "Elm豆知識(HTTPで取得)" ]
+        , button [ class "btn", onClick ReloadPressed ] [ text "再読み込み" ]
+        , viewBody model
+        ]
+
+
+viewBody : Model -&gt; Html Msg
+viewBody model =
+    case model of
+        Loading -&gt; p [ class "muted" ] [ text "読み込み中…" ]
+
+        Failed reason -&gt; p [ class "error" ] [ text reason ]
+
+        Loaded tips -&gt; ul [ class "tips" ] (List.map viewTip tips)
+
+
+viewTip : Tip -&gt; Html Msg
+viewTip tip =
+    li [ class "tip" ]
+        [ p [ class "tip__topic" ] [ text tip.topic ]
+        , p [] [ text tip.body ]
+        ]
+
+
+
+-- MAIN
+
+
+main : Program () Model Msg
+main =
+    Browser.element
+        { init = init
+        , update = update
+        , view = view
+        , subscriptions = \_ -&gt; Sub.none
+        }</code></pre>
+
+<p>
+  <code>GotTips (Ok tips)</code> / <code>GotTips (Err error)</code> と、
+  <strong>コンストラクタの中のResultまで一撃でパターンマッチ</strong>しているのが読み所です(<a href="04-branching.html#patterns">4章の分解</a>の合わせ技)。
+</p>
+
+<h2 id="run-note"><span class="h-no">13.7</span>動かすときの注意 — file://では動かない</h2>
+
+<div class="callout callout--warn">
+  <span class="callout__label">NetworkErrorが出たら</span>
+  <p>
+    このアプリは <code>tips.json</code> を相対URLでfetchするため、<code>index.html</code> を
+    <strong><code>file://</code> で直接開くと NetworkError になります</strong>。
+    リポジトリ直下で <code>python3 -m http.server</code> を起動して
+    <code>http://localhost:8000/examples/http-tips/</code> を開くか、
+    Vercel等へデプロイした環境ではそのまま動きます。他の5アプリは直接開いても動作します。
+  </p>
+</div>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 13</span>
+  <ol>
+    <li><code>examples/http-tips/tips.json</code> に豆知識を1件追加して再読み込みする(ビルド不要——データだけの変更にElmの再コンパイルは要らない、という体験)。</li>
+    <li><code>tips.json</code> のキー <code>"topic"</code> を <code>"title"</code> に書き換えて開き、<code>BadBody</code> のエラー文を読む。Decoderが「どこで何を期待したか」まで教えてくれることを確認したら、元に戻す。</li>
+    <li><code>Tip</code> に <code>level : Int</code>(難易度)を追加する。<code>tips.json</code> への追記 → <code>type alias</code> → <code>Decode.map3</code> への書き換え、をコンパイラの誘導で。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="12-subscriptions.html"><span class="dir">← 前へ</span>12 Sub — 外界を購読する</a>
+  <a href="14-ports.html" class="pager__next"><span class="dir">次へ →</span>14 Flags・Ports</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
+</body>
+</html>

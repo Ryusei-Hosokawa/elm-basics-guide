@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 Flags・Ports | Elm基礎 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm基礎 <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-language.html"><span class="no">01</span> Elmという言語</a></li>
+    <li><a href="02-compiler.html"><span class="no">02</span> コンパイラと友達になる</a></li>
+  </ol>
+  <p class="sidebar__group">言語コア</p>
+  <ol>
+    <li><a href="03-functions.html"><span class="no">03</span> 値・関数・パイプライン</a></li>
+    <li><a href="04-branching.html"><span class="no">04</span> 式とパターンマッチ</a></li>
+    <li><a href="05-custom-types.html"><span class="no">05</span> カスタム型とMaybe/Result</a></li>
+    <li><a href="06-collections.html"><span class="no">06</span> コレクション</a></li>
+    <li><a href="07-recursion.html"><span class="no">07</span> 再帰 — forのない世界</a></li>
+    <li><a href="08-records-modules.html"><span class="no">08</span> レコードとモジュール</a></li>
+  </ol>
+  <p class="sidebar__group">The Elm Architecture</p>
+  <ol>
+    <li><a href="09-tea.html"><span class="no">09</span> TEA入門 — カウンター</a></li>
+    <li><a href="10-forms.html"><span class="no">10</span> フォームと状態設計</a></li>
+    <li><a href="11-effects.html"><span class="no">11</span> 副作用とCmd</a></li>
+    <li><a href="12-subscriptions.html"><span class="no">12</span> Sub — 外界を購読する</a></li>
+    <li><a href="13-http.html"><span class="no">13</span> HTTPとJSONデコード</a></li>
+    <li><a href="14-ports.html"><span class="no">14</span> Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実践への橋</p>
+  <ol>
+    <li><a href="15-testing.html"><span class="no">15</span> elm-testとデバッグ</a></li>
+    <li><a href="16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
+    <li><a href="17-next.html"><span class="no">17</span> 次の一歩</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../index.html#apps">▶ ミニアプリ一覧</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / The Elm Architecture</p>
+<span class="chapter-tag">CHAPTER 14</span>
+<h1>Flags・Ports — JSと安全に付き合う境界</h1>
+<p class="lead">
+ElmからlocalStorageは触れません。不便ではなく設計です — 境界の外はJSに任せ、出入口だけを型で守る。「消えないメモ」で実践します。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#boundary">境界の思想 — Elmの島とJSの海</a></li>
+    <li><a href="#flags">Flags — 起動時にJSから受け取る</a></li>
+    <li><a href="#ports-out">送信ポート — ElmからJSへ</a></li>
+    <li><a href="#glue">グルーJS — 境界の向こう側</a></li>
+    <li><a href="#ports-in">受信ポート — JSからElmへ(文例)</a></li>
+    <li><a href="#full-code">全コード</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="boundary"><span class="h-no">14.1</span>境界の思想 — Elmの島とJSの海</h2>
+
+<p>
+  「ランタイム例外が起きない」というElmの看板(<a href="01-language.html#guarantees">1章</a>)は、
+  <strong>例外もnullも投げてくる外の世界を、境界の内側に入れない</strong>ことで成立しています。
+  だからElmには <code>localStorage.setItem(...)</code> を直接呼ぶAPIがありません。
+  代わりに用意されているのが、型で守られた2種類の郵便口——<strong>flags</strong>(起動時の手紙)と<strong>ports</strong>(実行中の郵便)です。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ElmとJSの境界: 起動時はflagsでJSからElmへ、実行中はportでElmからJSへ値を渡す。Elmが直接localStorageに触ることはない">
+  <defs>
+    <marker id="p1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+
+  <rect x="24" y="40" width="270" height="240" rx="14" fill="#1f2335" stroke="#9ece6a"/>
+  <text x="44" y="70" fill="#9ece6a" font-size="13.5" font-weight="bold">Elmの島(純粋・型保証)</text>
+  <rect x="54" y="100" width="210" height="34" rx="8" fill="#24283b" stroke="#414868"/>
+  <text x="159" y="122" text-anchor="middle" fill="#c0caf5" font-size="12" font-family="monospace">Model / update / view</text>
+  <rect x="54" y="150" width="210" height="34" rx="8" fill="#24283b" stroke="#414868"/>
+  <text x="159" y="172" text-anchor="middle" fill="#c0caf5" font-size="12" font-family="monospace">Decode.Value を検証</text>
+
+  <rect x="426" y="40" width="270" height="240" rx="14" fill="#1f2335" stroke="#e0af68"/>
+  <text x="446" y="70" fill="#e0af68" font-size="13.5" font-weight="bold">JSの海(何でも起きる)</text>
+  <rect x="456" y="100" width="210" height="34" rx="8" fill="#24283b" stroke="#414868"/>
+  <text x="561" y="122" text-anchor="middle" fill="#c0caf5" font-size="12" font-family="monospace">localStorage</text>
+  <rect x="456" y="150" width="210" height="34" rx="8" fill="#24283b" stroke="#414868"/>
+  <text x="561" y="172" text-anchor="middle" fill="#c0caf5" font-size="12" font-family="monospace">DOM API / alert</text>
+  <rect x="456" y="200" width="210" height="34" rx="8" fill="#24283b" stroke="#414868"/>
+  <text x="561" y="222" text-anchor="middle" fill="#c0caf5" font-size="12" font-family="monospace">既存のJSライブラリ</text>
+
+  <line x1="420" y1="117" x2="300" y2="117" stroke="#565f89" stroke-width="1.5" marker-end="url(#p1)"/>
+  <text x="360" y="104" text-anchor="middle" fill="#7dcfff" font-size="11.5" font-family="monospace">flags(起動時に1回)</text>
+
+  <line x1="300" y1="187" x2="420" y2="187" stroke="#565f89" stroke-width="1.5" marker-end="url(#p1)"/>
+  <text x="360" y="174" text-anchor="middle" fill="#7dcfff" font-size="11.5" font-family="monospace">port(Cmdで送信)</text>
+
+  <line x1="420" y1="252" x2="300" y2="252" stroke="#565f89" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#p1)"/>
+  <text x="360" y="239" text-anchor="middle" fill="#565f89" font-size="11.5" font-family="monospace">port(Subで受信)※14.5</text>
+
+  <text x="360" y="308" text-anchor="middle" fill="#565f89" font-size="12.5">境界を越えるのは「値」だけ。関数も例外も越えられない</text>
+</svg>
+<figcaption>Elmの島とJSの海。海の仕事(localStorage等)はJSに任せ、境界は3種類の郵便だけが通れる</figcaption>
+</figure>
+
+<p>
+  今回の題材「消えないメモ」の要件は2つ。<strong>起動時に前回のメモを復元</strong>(flags)し、
+  <strong>入力のたびに保存</strong>(port)する。保存先のlocalStorageには、最後までElmは触りません。
+</p>
+
+<h2 id="flags"><span class="h-no">14.2</span>Flags — 起動時にJSから受け取る</h2>
+
+<p>flagsはJSがElmを起動するときに渡す「最初で最後の引数」です。Elm側は <code>init</code> の第1引数で受け取ります:</p>
+
+<pre><code class="language-elm">init : Decode.Value -> ( Model, Cmd Msg )
+init flags =
+    ( { note =
+            flags
+                |> Decode.decodeValue Decode.string
+                |> Result.withDefault ""
+      }
+    , Cmd.none
+    )</code></pre>
+
+<p>
+  型が <code>String</code> ではなく <code>Decode.Value</code>(=中身不明のJS値)なのが急所です。
+  初回起動では <code>localStorage.getItem</code> が <code>null</code> を返すので、
+  <code>String</code> で受けると<strong>起動時にクラッシュ</strong>します。
+  <code>Decode.Value</code> で受けて<a href="13-http.html#decoder">前章のDecoder</a>で検証すれば、
+  <code>null</code> だろうと数値だろうと <code>Result.withDefault ""</code> で空メモに安全に着地——
+  「<strong>信用できない値は境界で検証する</strong>」がここでも貫かれます。
+</p>
+
+<h2 id="ports-out"><span class="h-no">14.3</span>送信ポート — ElmからJSへ</h2>
+
+<p>実行中にJSへ値を送るのが送信ポートです。宣言は2ステップ:</p>
+
+<pre><code class="language-elm">port module Main exposing (main)    -- ① moduleに port を付ける
+
+
+port saveNote : String -> Cmd msg   -- ② 本体のない関数宣言!</code></pre>
+
+<p>
+  <code>saveNote</code> には<strong>実装がありません</strong>。「Stringを渡すと、それをJS側へ送る依頼書になる」
+  という接続口だけを宣言し、実装は境界の向こう(グルーJS)が持ちます。使う側はいつものCmdと同じです:
+</p>
+
+<pre><code class="language-elm">update : Msg -> Model -> ( Model, Cmd Msg )
+update msg _ =
+    case msg of
+        NoteChanged newNote -> ( { note = newNote }, saveNote newNote )</code></pre>
+
+<p>
+  1文字入力されるたびに「新しいModel」と「保存依頼」のタプルが返る——
+  <a href="11-effects.html#flow">11章のCmd往復</a>と完全に同じ形です(返り値の型が小文字の <code>msg</code> なのは
+  「どのMsg型のアプリでも使える」という<a href="03-functions.html#annotations">型変数</a>です)。
+</p>
+
+<h2 id="glue"><span class="h-no">14.4</span>グルーJS — 境界の向こう側</h2>
+
+<p>
+  境界のJS側を書きます。量はこれだけ——<code>examples/notes/index.html</code> の全文です:
+</p>
+
+<span class="file-label">examples/notes/index.html</span>
+<pre><code class="language-html">&lt;!DOCTYPE html&gt;
+&lt;html lang="ja"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+  &lt;meta name="theme-color" content="#1a1b26"&gt;
+  &lt;title&gt;消えないメモ | Elm基礎ガイド ミニアプリ&lt;/title&gt;
+  &lt;link rel="stylesheet" href="../examples.css"&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;a class="back" href="../../index.html"&gt;← ガイドへ戻る&lt;/a&gt;
+  &lt;div id="app"&gt;&lt;/div&gt;
+  &lt;script src="elm.js"&gt;&lt;/script&gt;
+  &lt;script&gt;
+    var KEY = "elm-basics-note";
+    var app = Elm.Main.init({
+      node: document.getElementById("app"),
+      flags: window.localStorage.getItem(KEY)
+    });
+    app.ports.saveNote.subscribe(function (note) {
+      try { window.localStorage.setItem(KEY, note); } catch (e) {}
+    });
+  &lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+
+<ul>
+  <li><code>Elm.Main.init({ node, flags })</code> — 起動。<code>getItem</code> の結果(文字列または<code>null</code>)をそのままflagsへ</li>
+  <li><code>app.ports.saveNote.subscribe(コールバック)</code> — Elmからの <code>saveNote</code> 依頼をJSで受信し、実際の保存を実行</li>
+  <li><code>try/catch</code> がJS側に<em>ある</em>のも境界の思想どおり。プライベートブラウズ等で <code>setItem</code> が例外を投げても、<strong>例外は境界を越えられません</strong></li>
+</ul>
+
+<div class="widget" data-widget="ports-seq" id="widget-ports-seq">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">境界シーケンス — 値の旅を追う</span></div>
+  <p class="widget__desc">3つのシナリオを選び、「次へ」でグルーJS・Elm・localStorageの間を値が渡る手順を1歩ずつ追えます。ElmがlocalStorageに直接触れる瞬間が一度もないことを確認してください。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
+
+<h2 id="ports-in"><span class="h-no">14.5</span>受信ポート — JSからElmへ(文例)</h2>
+
+<p>
+  逆向き(JS→Elm)の郵便は<strong>Subの形</strong>で宣言します。このメモアプリでは使っていませんが、文例だけ:
+</p>
+
+<pre><code class="language-elm">port noteLoaded : (String -> msg) -> Sub msg
+
+
+subscriptions : Model -> Sub Msg
+subscriptions _ = noteLoaded GotNote    -- 届いたらGotNoteに包んで</code></pre>
+
+<pre><code class="language-js">// JS側: いつでも好きなタイミングで送り込める
+app.ports.noteLoaded.send("別タブで更新されたメモ");</code></pre>
+
+<p>
+  「JSからいつ届くかわからない値」を<a href="12-subscriptions.html#what-sub">12章の購読</a>として受ける、と考えると
+  座りが良いはずです。WebSocketのメッセージや、既存JSライブラリからの通知を受けるのが典型的な用途です。
+</p>
+
+<h2 id="full-code"><span class="h-no">14.6</span>全コード</h2>
+
+<p>
+  実物は<a href="../examples/notes/index.html">ミニアプリ「消えないメモ」</a>で。
+  入力してからページをリロードしてみてください——flagsで復元される「消えない」体験ができます。
+</p>
+
+<span class="file-label">examples/notes/src/Main.elm</span>
+<pre><code class="language-elm">port module Main exposing (main)
+
+{-| 第14章: Flags と Ports。
+
+  - 起動時: localStorageの中身をJSがflagsで渡す(検証して復元)
+  - 入力のたび: portでJSへ送り、JSがlocalStorageに保存する
+
+-}
+
+import Browser
+import Html exposing (Html, div, h1, p, text, textarea)
+import Html.Attributes exposing (class, placeholder, value)
+import Html.Events exposing (onInput)
+import Json.Decode as Decode
+
+
+port saveNote : String -&gt; Cmd msg
+
+
+
+-- MODEL
+
+
+type alias Model =
+    { note : String
+    }
+
+
+init : Decode.Value -&gt; ( Model, Cmd Msg )
+init flags =
+    ( { note =
+            flags
+                |&gt; Decode.decodeValue Decode.string
+                |&gt; Result.withDefault ""
+      }
+    , Cmd.none
+    )
+
+
+
+-- UPDATE
+
+
+type Msg
+    = NoteChanged String
+
+
+update : Msg -&gt; Model -&gt; ( Model, Cmd Msg )
+update msg _ =
+    case msg of
+        NoteChanged newNote -&gt; ( { note = newNote }, saveNote newNote )
+
+
+
+-- VIEW
+
+
+view : Model -&gt; Html Msg
+view model =
+    div [ class "app" ]
+        [ h1 [] [ text "消えないメモ" ]
+        , p [ class "muted" ]
+            [ text "入力するたびlocalStorageへ自動保存。リロードしても残ります。" ]
+        , textarea
+            [ class "note"
+            , value model.note
+            , placeholder "ここに書いたことは消えない…"
+            , onInput NoteChanged
+            ]
+            []
+        ]
+
+
+
+-- MAIN
+
+
+main : Program Decode.Value Model Msg
+main =
+    Browser.element
+        { init = init
+        , update = update
+        , view = view
+        , subscriptions = \_ -&gt; Sub.none
+        }</code></pre>
+
+<p>
+  <code>main</code> の型が <code>Program Decode.Value Model Msg</code> になっている点で締めくくりです——
+  最初の型引数が<strong>flagsの型</strong>でした。9章からずっと <code>Program () Model Msg</code>(flagsなし=unit)だった謎が、ここで解けます。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 14</span>
+  <ol>
+    <li>グルーJSの <code>KEY</code> を <code>"elm-basics-note-2"</code> に変えて、独立した2枚目のメモ帳になることを確認する(Elm側の再ビルドが不要な理由も考える)。</li>
+    <li>flagsを <code>{ note: getItem(KEY), title: document.title }</code> のようなオブジェクトに拡張し、Elm側は <code>Decode.map2</code> のデコーダで受けて画面にタイトルを表示する(13章の総復習)。</li>
+    <li>「保存した時刻」も残したい。(a) JS側で <code>setItem</code> 時に時刻も保存する案と、(b) Elm側で <code>Time.now</code> を取ってportで送る案——どちらが境界の思想に合うか、理由つきで選んでから実装してみる。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="13-http.html"><span class="dir">← 前へ</span>13 HTTPとJSONデコード</a>
+  <a href="15-testing.html" class="pager__next"><span class="dir">次へ →</span>15 elm-testとデバッグ</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
+</body>
+</html>

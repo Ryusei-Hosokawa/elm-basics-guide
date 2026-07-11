@@ -1,5 +1,14 @@
 # -*- coding: utf-8 -*-
-ROOT = "/sessions/keen-friendly-gauss/mnt/outputs/elm-basics-guide/pages"
+"""ページ生成ライブラリ(03〜17章の制作で使用)。
+2026-07-11更新: compress_elm(=/->80字詰め表示変換)/ full_code / code_file を追加。
+パスはリポジトリ相対で解決するため、どこから実行してもよい。
+"""
+import html as _html
+import os
+
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.join(_REPO, "pages")
+EXAMPLES = os.path.join(_REPO, "examples")
 
 SIDEBAR = """<nav class="sidebar" id="global-nav" aria-label="全ページ">
   <p class="sidebar__group">はじめに</p>
@@ -37,6 +46,7 @@ SIDEBAR = """<nav class="sidebar" id="global-nav" aria-label="全ページ">
   </ol>
 </nav>"""
 
+
 def widget(name, title, desc):
     return f"""
 <div class="widget" data-widget="{name}" id="widget-{name}">
@@ -45,6 +55,55 @@ def widget(name, title, desc):
   <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
 </div>
 """
+
+
+def compress_elm(src):
+    """表示用変換: 行末が = または -> で、続く1行が本体全体(その次が空行/EOF/浅いインデント)
+    かつ結合後80字以内なら同一行に詰める。ソース自体は変更しない。
+    掲載コードの検証は「掲載 == compress_elm(ソース)」の完全一致で行うこと。"""
+    lines = src.split("\n")
+    out = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        stripped = line.rstrip()
+        if (stripped.endswith("=") or stripped.endswith("->")) and i + 1 < len(lines):
+            body = lines[i + 1]
+            if body.strip():
+                after = lines[i + 2] if i + 2 < len(lines) else ""
+                indent = len(line) - len(line.lstrip(" "))
+                after_indent = len(after) - len(after.lstrip(" "))
+                after_ok = (after.strip() == "") or (after_indent <= indent)
+                joined = stripped + " " + body.strip()
+                if after_ok and len(joined) <= 80:
+                    out.append(joined)
+                    i += 2
+                    continue
+        out.append(stripped)
+        i += 1
+    return "\n".join(out)
+
+
+def full_code(app, label=None):
+    """examplesのMain.elmを変換+エスケープして file-label 付きで返す。"""
+    path = os.path.join(EXAMPLES, app, "src", "Main.elm")
+    with open(path, encoding="utf-8") as f:
+        src = f.read()
+    shown = compress_elm(src).rstrip("\n")
+    escaped = _html.escape(shown, quote=False)
+    lab = label or f"examples/{app}/src/Main.elm"
+    return (f'<span class="file-label">{lab}</span>\n'
+            f'<pre><code class="language-elm">{escaped}</code></pre>')
+
+
+def code_file(path, lang, label):
+    """任意ファイルを無変換+エスケープで file-label 付き掲載(グルーJS用)。"""
+    with open(path, encoding="utf-8") as f:
+        src = f.read().rstrip("\n")
+    escaped = _html.escape(src, quote=False)
+    return (f'<span class="file-label">{label}</span>\n'
+            f'<pre><code class="language-{lang}">{escaped}</code></pre>')
+
 
 def page(fname, chno, title, h1, lead, group, prev, nxt, body):
     prev_html = f'<a href="{prev[0]}"><span class="dir">← 前へ</span>{prev[1]}</a>' if prev else ""
@@ -91,6 +150,7 @@ def page(fname, chno, title, h1, lead, group, prev, nxt, body):
 </body>
 </html>
 """
-    with open(f"{ROOT}/{fname}", "w", encoding="utf-8") as f:
+    os.makedirs(ROOT, exist_ok=True)
+    with open(os.path.join(ROOT, fname), "w", encoding="utf-8") as f:
         f.write(html)
     print("wrote", fname)

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10 フォームと状態設計 | Elm基礎 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm基礎 <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-language.html"><span class="no">01</span> Elmという言語</a></li>
+    <li><a href="02-compiler.html"><span class="no">02</span> コンパイラと友達になる</a></li>
+  </ol>
+  <p class="sidebar__group">言語コア</p>
+  <ol>
+    <li><a href="03-functions.html"><span class="no">03</span> 値・関数・パイプライン</a></li>
+    <li><a href="04-branching.html"><span class="no">04</span> 式とパターンマッチ</a></li>
+    <li><a href="05-custom-types.html"><span class="no">05</span> カスタム型とMaybe/Result</a></li>
+    <li><a href="06-collections.html"><span class="no">06</span> コレクション</a></li>
+    <li><a href="07-recursion.html"><span class="no">07</span> 再帰 — forのない世界</a></li>
+    <li><a href="08-records-modules.html"><span class="no">08</span> レコードとモジュール</a></li>
+  </ol>
+  <p class="sidebar__group">The Elm Architecture</p>
+  <ol>
+    <li><a href="09-tea.html"><span class="no">09</span> TEA入門 — カウンター</a></li>
+    <li><a href="10-forms.html"><span class="no">10</span> フォームと状態設計</a></li>
+    <li><a href="11-effects.html"><span class="no">11</span> 副作用とCmd</a></li>
+    <li><a href="12-subscriptions.html"><span class="no">12</span> Sub — 外界を購読する</a></li>
+    <li><a href="13-http.html"><span class="no">13</span> HTTPとJSONデコード</a></li>
+    <li><a href="14-ports.html"><span class="no">14</span> Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実践への橋</p>
+  <ol>
+    <li><a href="15-testing.html"><span class="no">15</span> elm-testとデバッグ</a></li>
+    <li><a href="16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
+    <li><a href="17-next.html"><span class="no">17</span> 次の一歩</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../index.html#apps">▶ ミニアプリ一覧</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / The Elm Architecture</p>
+<span class="chapter-tag">CHAPTER 10</span>
+<h1>フォームと状態設計 — 入力を写し、エラーは導出する</h1>
+<p class="lead">
+キーを1つ叩くたびにMsgが飛び、Modelが入力を写し取る。エラーは保存せず毎回計算する — TEAの型が一番よく見える題材がフォームです。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#oninput">onInput — 値を運ぶMsg</a></li>
+    <li><a href="#one-field-one-msg">1入力欄 = 1フィールド + 1Msg</a></li>
+    <li><a href="#derived">導出状態 — エラーは保存しない</a></li>
+    <li><a href="#full-code">全コード</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="oninput"><span class="h-no">10.1</span>onInput — 値を運ぶMsg</h2>
+
+<p>
+  カウンターの <code>onClick Increment</code> は「押された」という事実だけを伝えました。
+  テキスト入力では「<em>何と</em>入力されたか」も必要です。
+  ここで<a href="05-custom-types.html#payload">5章のデータ付きコンストラクタ</a>が出番になります:
+</p>
+
+<pre><code class="language-elm">type Msg
+    = NameChanged String    -- 新しい入力値を運ぶ
+
+
+view側:  input [ value model.name, onInput NameChanged ] []</code></pre>
+
+<p>
+  型を見ると仕組みが分かります。<code>onInput</code> が要求するのは <code>(String -&gt; msg)</code> ——
+  「文字列からMsgを作る関数」です。データ付きコンストラクタ <code>NameChanged : String -&gt; Msg</code> は
+  まさにその形。1文字入力されるたびに、ランタイムが入力値を <code>NameChanged</code> に包んでupdateへ届けます。
+</p>
+
+<div class="callout callout--note">
+  <span class="callout__label">1キーストローク=1サイクル?!</span>
+  <p>
+    「入力のたびにModelを作り直して再描画なんて重くない?」と思うのが普通ですが、
+    仮想DOMの差分更新により実際の書き換えは最小限です。心配せず「全部Msgで流す」のがElm流です。
+  </p>
+</div>
+
+<h2 id="one-field-one-msg"><span class="h-no">10.2</span>1入力欄 = 1フィールド + 1Msg</h2>
+
+<p>フォームの状態設計は機械的でかまいません。<strong>入力欄1つにつき、Modelのフィールド1つと変更Msg1つ</strong>を用意します:</p>
+
+<pre><code class="language-elm">type alias Model =
+    { name : String
+    , email : String
+    , password : String
+    , submitted : Bool
+    }
+
+
+type Msg
+    = NameChanged String
+    | EmailChanged String
+    | PasswordChanged String
+    | Submitted
+
+
+update : Msg -> Model -> Model
+update msg model =
+    case msg of
+        NameChanged newValue -> { model | name = newValue }
+
+        EmailChanged newValue -> { model | email = newValue }
+
+        PasswordChanged newValue -> { model | password = newValue }
+
+        Submitted -> { model | submitted = True }</code></pre>
+
+<p>
+  3つの枝がほぼ同じに見えて「まとめたく」なりますが、まずはこの<strong>愚直な明示性</strong>がElmの推奨です。
+  どの入力がどのフィールドを変えるかが、updateを読むだけで全部わかります。
+  また <code>input</code> に <code>value model.name</code> を渡している点も重要です——
+  画面の入力欄はModelの写しであって、<strong>真実は常にModel側</strong>にあります(Reactのcontrolled componentと同じ発想)。
+  送信は <code>form [ onSubmit Submitted ]</code> で受けます。Enterキーでも発生する「出来事」です。
+</p>
+
+<h2 id="derived"><span class="h-no">10.3</span>導出状態 — エラーは保存しない</h2>
+
+<p>
+  バリデーションエラーをどこに持つか。<code>errors</code> フィールドをModelに足して、
+  入力のたびに更新する——のは<strong>アンチパターン</strong>です。
+  入力とエラーの更新がズレた瞬間、「直したのにエラーが残る」バグが生まれます。
+  Elmの答えは<strong>保存せず、必要なたびに計算する</strong>:
+</p>
+
+<pre><code class="language-elm">errors : Model -> List String
+errors model =
+    List.concat
+        [ if String.isEmpty (String.trim model.name) then
+            [ "名前を入力してください" ]
+
+          else
+            []
+        , if String.contains "@" model.email then
+            []
+
+          else
+            [ "メールアドレスに @ が含まれていません" ]
+        , if String.length model.password >= 8 then
+            []
+
+          else
+            [ "パスワードは8文字以上にしてください" ]
+        ]</code></pre>
+
+<p>
+  <code>errors model</code> はviewが呼ぶ<strong>ただの純粋関数</strong>です。Modelから計算できる値をModelに保存しない——
+  これを<strong>導出状態(derived state)</strong>と呼びます。入力と食い違ったエラー表示は、仕組み上できません。
+</p>
+
+<div class="widget" data-widget="form-lab" id="widget-form-lab">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">フォーム状態インスペクタ</span></div>
+  <p class="widget__desc">左のフォームに入力すると、1キーストロークごとに右のModelが新しい値に置き換わります。errors model が「保存されたエラー」ではなく毎回計算し直される導出状態であることを、入力を直しながら観察してください。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
+
+<h2 id="full-code"><span class="h-no">10.4</span>全コード</h2>
+
+<p>
+  実物は<a href="../examples/form/index.html">ミニアプリ「登録フォーム」</a>で。
+  読み所は2つ——似た入力欄3つを <code>viewField</code> 関数にまとめる手口(差分は<em>引数</em>で渡す)と、
+  <code>viewResult</code> が <code>submitted</code> と導出エラーの組み合わせで表示を切り替える所です。
+</p>
+
+<span class="file-label">examples/form/src/Main.elm</span>
+<pre><code class="language-elm">module Main exposing (main)
+
+{-| 第10章: フォームと状態設計。
+
+ポイントは2つ。
+
+  - 入力欄1つにつき「Modelのフィールド + 変更Msg」を1組用意する
+  - エラーはModelに持たず、毎回計算する(導出状態)
+
+-}
+
+import Browser
+import Html exposing (Html, button, div, form, h1, input, label, li, p, text, ul)
+import Html.Attributes exposing (class, placeholder, type_, value)
+import Html.Events exposing (onInput, onSubmit)
+
+
+
+-- MODEL
+
+
+type alias Model =
+    { name : String
+    , email : String
+    , password : String
+    , submitted : Bool
+    }
+
+
+init : Model
+init =
+    { name = ""
+    , email = ""
+    , password = ""
+    , submitted = False
+    }
+
+
+
+-- UPDATE
+
+
+type Msg
+    = NameChanged String
+    | EmailChanged String
+    | PasswordChanged String
+    | Submitted
+
+
+update : Msg -&gt; Model -&gt; Model
+update msg model =
+    case msg of
+        NameChanged newValue -&gt; { model | name = newValue }
+
+        EmailChanged newValue -&gt; { model | email = newValue }
+
+        PasswordChanged newValue -&gt; { model | password = newValue }
+
+        Submitted -&gt; { model | submitted = True }
+
+
+{-| 導出状態: エラー一覧はModelに保存せず、必要なたびに計算する。
+「入力とエラー表示が食い違う」バグが構造的に起きない。
+-}
+errors : Model -&gt; List String
+errors model =
+    List.concat
+        [ if String.isEmpty (String.trim model.name) then
+            [ "名前を入力してください" ]
+
+          else
+            []
+        , if String.contains "@" model.email then
+            []
+
+          else
+            [ "メールアドレスに @ が含まれていません" ]
+        , if String.length model.password &gt;= 8 then
+            []
+
+          else
+            [ "パスワードは8文字以上にしてください" ]
+        ]
+
+
+
+-- VIEW
+
+
+view : Model -&gt; Html Msg
+view model =
+    let
+        currentErrors = errors model
+    in
+    div [ class "app" ]
+        [ h1 [] [ text "登録フォーム" ]
+        , form [ onSubmit Submitted ]
+            [ viewField "名前" "text" model.name NameChanged
+            , viewField "メール" "email" model.email EmailChanged
+            , viewField "パスワード" "password" model.password PasswordChanged
+            , button [ class "btn btn--primary", type_ "submit" ] [ text "登録" ]
+            ]
+        , viewResult model.submitted currentErrors
+        ]
+
+
+viewField : String -&gt; String -&gt; String -&gt; (String -&gt; Msg) -&gt; Html Msg
+viewField labelText kind current toMsg =
+    label [ class "field" ]
+        [ text labelText
+        , input
+            [ type_ kind
+            , value current
+            , placeholder labelText
+            , onInput toMsg
+            ]
+            []
+        ]
+
+
+viewResult : Bool -&gt; List String -&gt; Html Msg
+viewResult submitted currentErrors =
+    if not submitted then
+        text ""
+
+    else if List.isEmpty currentErrors then
+        p [ class "ok" ] [ text "すべてOK! 送信できる状態です" ]
+
+    else
+        ul [ class "errors" ]
+            (List.map (\message -&gt; li [] [ text message ]) currentErrors)
+
+
+
+-- MAIN
+
+
+main : Program () Model Msg
+main = Browser.sandbox { init = init, update = update, view = view }</code></pre>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 10</span>
+  <ol>
+    <li>「ふりがな」欄を追加する(<strong>Modelフィールド → Msg → update → viewField呼び出し</strong> の4点セット。コンパイラの誘導に従えば迷わない)。</li>
+    <li>「パスワード(確認)」欄を足し、<code>errors</code> に「パスワードが一致しません」を追加する。導出状態なら<em>比較ロジックを1箇所書くだけ</em>で済むことを実感する。</li>
+    <li>もし <code>errors : List String</code> をModelのフィールドとして保存する設計にしたら、updateはどう複雑化するか。どの操作で更新漏れが起きうるかを紙の上で考える(答え合わせは<a href="16-patterns.html#derived-state">16章</a>)。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="09-tea.html"><span class="dir">← 前へ</span>09 TEA入門 — カウンター</a>
+  <a href="11-effects.html" class="pager__next"><span class="dir">次へ →</span>11 副作用とCmd</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
+</body>
+</html>

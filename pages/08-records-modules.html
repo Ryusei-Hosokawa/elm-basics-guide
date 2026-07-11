@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 レコードとモジュール | Elm基礎 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm基礎 <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-language.html"><span class="no">01</span> Elmという言語</a></li>
+    <li><a href="02-compiler.html"><span class="no">02</span> コンパイラと友達になる</a></li>
+  </ol>
+  <p class="sidebar__group">言語コア</p>
+  <ol>
+    <li><a href="03-functions.html"><span class="no">03</span> 値・関数・パイプライン</a></li>
+    <li><a href="04-branching.html"><span class="no">04</span> 式とパターンマッチ</a></li>
+    <li><a href="05-custom-types.html"><span class="no">05</span> カスタム型とMaybe/Result</a></li>
+    <li><a href="06-collections.html"><span class="no">06</span> コレクション</a></li>
+    <li><a href="07-recursion.html"><span class="no">07</span> 再帰 — forのない世界</a></li>
+    <li><a href="08-records-modules.html"><span class="no">08</span> レコードとモジュール</a></li>
+  </ol>
+  <p class="sidebar__group">The Elm Architecture</p>
+  <ol>
+    <li><a href="09-tea.html"><span class="no">09</span> TEA入門 — カウンター</a></li>
+    <li><a href="10-forms.html"><span class="no">10</span> フォームと状態設計</a></li>
+    <li><a href="11-effects.html"><span class="no">11</span> 副作用とCmd</a></li>
+    <li><a href="12-subscriptions.html"><span class="no">12</span> Sub — 外界を購読する</a></li>
+    <li><a href="13-http.html"><span class="no">13</span> HTTPとJSONデコード</a></li>
+    <li><a href="14-ports.html"><span class="no">14</span> Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実践への橋</p>
+  <ol>
+    <li><a href="15-testing.html"><span class="no">15</span> elm-testとデバッグ</a></li>
+    <li><a href="16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
+    <li><a href="17-next.html"><span class="no">17</span> 次の一歩</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../index.html#apps">▶ ミニアプリ一覧</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 言語コア</p>
+<span class="chapter-tag">CHAPTER 08</span>
+<h1>レコードとモジュール — データと名前空間の整理術</h1>
+<p class="lead">
+名前付きデータを作るレコードと、公開範囲を絞るモジュール。「どう書くか」から「どう整理するか」へ進む、言語コア最終章です。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#records">レコード — 名前付きの入れ物</a></li>
+    <li><a href="#access-update">アクセスと更新構文</a></li>
+    <li><a href="#alias-ctor">type aliasとコンストラクタ関数</a></li>
+    <li><a href="#modules">モジュール — 1ファイル1モジュール</a></li>
+    <li><a href="#exposing">exposingの設計</a></li>
+    <li><a href="#packages">パッケージを入れる — elm install</a></li>
+    <li><a href="#opaque">入門 — opaque type</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="records"><span class="h-no">8.1</span>レコード — 名前付きの入れ物</h2>
+
+<p>
+  タプルは位置で、<strong>レコード(record)</strong>は名前でデータを束ねます。JSのオブジェクトリテラルとよく似ていますが、
+  <code>=</code> を使う点と、<strong>フィールドの過不足が型エラーになる</strong>点が違います。
+</p>
+
+<pre><code class="language-elm">player =
+    { name = "すずき", score = 10 }
+
+-- この値の型は自動でこう推論される:
+-- { name : String, score : Int }
+
+player.name             -- "すずき"(ドットでアクセス)
+String.length player.name    -- 3</code></pre>
+
+<p>
+  さらにElmでは <code>.name</code> 自体が「レコードを受け取って <code>name</code> を返す<strong>関数</strong>」です。
+  <code>List.map .name players</code> のように高階関数へ直接渡せます——地味に手放せなくなる機能です。
+</p>
+
+<h2 id="access-update"><span class="h-no">8.2</span>アクセスと更新構文</h2>
+
+<p>
+  イミュータブルなElmに「フィールドへの代入」はありません。代わりが<strong>更新構文</strong>——
+  「元のレコードを土台に、一部だけ違う<em>新しいレコード</em>」を作ります。
+</p>
+
+<pre><code class="language-elm">levelUp player =
+    { player | score = player.score + 5 }
+
+reset player =
+    { player | score = 0, name = "名無し" }    -- 複数まとめても1つの新レコード</code></pre>
+
+<div class="widget" data-widget="record-update" id="widget-record-update">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">レコード更新の可視化</span></div>
+  <p class="widget__desc">2種類の更新構文ボタンを押すと、新しいレコードが下に積まれていきます。過去の値(v1, v2, …)が一切書き換わらず残っている点が「イミュータブルな更新」の正体です。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
+
+<p>
+  なお、入れ子のレコードの奥を更新する構文糖はありません(<code>{ p | pos.x = 1 }</code> とは書けない)。
+  少し面倒に感じたら、それは「<strong>データを深くしすぎるな</strong>」というElmからの設計圧です。
+  9章以降のModel設計でもフラットさが効いてきます。
+</p>
+
+<h2 id="alias-ctor"><span class="h-no">8.3</span>type aliasとコンストラクタ関数</h2>
+
+<p>
+  レコード型を毎回 <code>{ name : String, score : Int }</code> と書くのは冗長なので、<strong>別名</strong>を付けます:
+</p>
+
+<pre><code class="language-elm">type alias Player =
+    { name : String
+    , score : Int
+    }
+
+
+levelUp : Player -> Player
+levelUp player =
+    { player | score = player.score + 5 }</code></pre>
+
+<div class="callout callout--term">
+  <span class="callout__label">用語 — type と type alias</span>
+  <p>
+    <code>type</code>(<a href="05-custom-types.html#define">5章</a>)は<em>新しい型を発明</em>します。
+    <code>type alias</code> は<em>既存の型に別名を付けるだけ</em>で、新しい型は生まれません。
+    <code>Player</code> と <code>{ name : String, score : Int }</code> はどこでも交換可能です。
+  </p>
+</div>
+
+<p>
+  おまけが1つ。レコードのaliasを作ると、<strong>同名のコンストラクタ関数</strong>が自動で手に入ります。
+  引数は<em>フィールドの宣言順</em>です:
+</p>
+
+<pre><code class="language-elm">> Player
+&lt;function&gt; : String -> Int -> Player
+
+> Player "すずき" 10
+{ name = "すずき", score = 10 }</code></pre>
+
+<p>
+  「ただの関数」なので部分適用も高階関数渡しもできます。
+  この性質は<a href="13-http.html#decoder">13章</a>で <code>Decode.map2 Tip …</code> と書くときの主役になります。
+</p>
+
+<h2 id="modules"><span class="h-no">8.4</span>モジュール — 1ファイル1モジュール</h2>
+
+<p>
+  Elmのコードは必ずモジュールに属します。ルールは強制的でシンプル:
+  <strong>1ファイル=1モジュール、ファイル名=モジュール名</strong>です(<code>src/Scoreboard.elm</code> なら <code>module Scoreboard</code>)。
+</p>
+
+<pre><code class="language-elm">module Scoreboard exposing (Player, levelUp)
+
+-- このファイルで定義したもののうち、
+-- PlayerとlevelUpだけを外に公開する</code></pre>
+
+<p>使う側の <code>import</code> は3つの形を覚えれば十分です:</p>
+
+<pre><code class="language-elm">import Scoreboard                          -- Scoreboard.levelUp と完全名で呼ぶ
+import Scoreboard exposing (levelUp)       -- levelUp と短く呼べる
+import Json.Decode as Decode               -- 長い名前に別名を付ける(定番)</code></pre>
+
+<p>
+  これまでの例に出てきた <code>import Html exposing (Html, div, text)</code> も
+  <code>import Json.Decode as Decode</code> も、この3形の組み合わせだったわけです。
+</p>
+
+<h2 id="exposing"><span class="h-no">8.5</span>exposingの設計</h2>
+
+<p>
+  <code>exposing (..)</code>(全部公開)は楽ですが、「このモジュールの公開APIは何か」という情報が消えます。
+  <strong>公開するものを明示列挙する</strong>のがElmの流儀です。カスタム型の公開には2段階あります:
+</p>
+
+<pre><code class="language-elm">module Traffic exposing (Signal(..))    -- 型もコンストラクタも公開
+module Traffic exposing (Signal)        -- 型だけ公開(中身は秘密)</code></pre>
+
+<p>
+  <code>Signal(..)</code> なら外部で <code>case</code> 分岐もコンストラクタ呼び出しもできます。
+  <code>Signal</code> だけなら、外部はその型の値を「持ち運ぶ」ことしかできません。
+  後者の「中身は秘密」が何の役に立つのか——それが<a href="#opaque">8.7</a>です。
+</p>
+
+<h2 id="packages"><span class="h-no">8.6</span>パッケージを入れる — elm install</h2>
+
+<pre><code class="language-elm">elm install elm/http</code></pre>
+
+<p>
+  プロジェクト直下で実行すると、<code>elm.json</code> の <code>dependencies</code> に追記され、
+  <code>import Http</code> が書けるようになります。「インストール」というより<strong>依存の宣言</strong>で、
+  実体のダウンロードとバージョン解決はElmが面倒を見ます。
+</p>
+
+<p>
+  新規プロジェクト(<code>elm init</code>)には <code>elm/core</code>(List・Maybe・Dictなど)・<code>elm/html</code>・<code>elm/browser</code> が最初から入っています。
+  このガイドのミニアプリが何に依存しているかは <code>examples/*/elm.json</code> で見られます——
+  たとえば<a href="11-effects.html">11章のサイコロと時刻</a>は <code>elm/random</code> と <code>elm/time</code> を足しています。
+  パッケージの<em>探し方</em>は<a href="17-next.html#packages">17章</a>で。
+</p>
+
+<h2 id="opaque"><span class="h-no">8.7</span>入門 — opaque type</h2>
+
+<p>
+  「型だけ公開・コンストラクタは秘密」を使うと、<strong>不変条件(invariant)をモジュールの境界で守る</strong>ことができます。
+  検証済みの値にしか存在できない型、を作ってみます:
+</p>
+
+<pre><code class="language-elm">module Email exposing (Email, make, toString)
+
+
+type Email
+    = Email String    -- コンストラクタは公開しない(opaque=不透明)
+
+
+make : String -> Maybe Email
+make text =
+    if String.contains "@" text then
+        Just (Email text)
+
+    else
+        Nothing
+
+
+toString : Email -> String
+toString (Email text) =
+    text</code></pre>
+
+<p>
+  外部が <code>Email</code> 型の値を手に入れる道は <code>make</code> ただ1つ。つまり
+  <strong>「<code>Email</code> の値が存在する」=「検証を必ず通過している」</strong>が、アプリ全体で保証されます。
+  文字列を裸で持ち回る代わりに「検証済みであることを型で運ぶ」——
+  <a href="05-custom-types.html">5章のカスタム型</a>と本章のexposingが合流する、Elm設計の頻出パターンです。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 8</span>
+  <ol>
+    <li>replで <code>type alias Book = { title : String, pages : Int }</code> を定義し、コンストラクタ関数 <code>Book "Elm入門" 200</code> を試す。引数の順番を入れ替えて型エラーを読む。</li>
+    <li><code>turnPage : Book -&gt; Book</code>(pagesを+1)を更新構文で書く。<code>book.pages = book.pages + 1</code> と書いたら何と怒られるかも見ておく。</li>
+    <li>上の <code>Email</code> モジュールを <code>src/Email.elm</code> に作り、<code>Main.elm</code> から <code>import Email</code> して使う。次に <code>Main</code> 側で <code>Email.Email "生文字列"</code> と直接構築しようとして、コンパイラに止められることを確認する。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="07-recursion.html"><span class="dir">← 前へ</span>07 再帰 — forのない世界</a>
+  <a href="09-tea.html" class="pager__next"><span class="dir">次へ →</span>09 TEA入門 — カウンター</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
+</body>
+</html>

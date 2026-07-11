@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11 副作用とCmd | Elm基礎 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm基礎 <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-language.html"><span class="no">01</span> Elmという言語</a></li>
+    <li><a href="02-compiler.html"><span class="no">02</span> コンパイラと友達になる</a></li>
+  </ol>
+  <p class="sidebar__group">言語コア</p>
+  <ol>
+    <li><a href="03-functions.html"><span class="no">03</span> 値・関数・パイプライン</a></li>
+    <li><a href="04-branching.html"><span class="no">04</span> 式とパターンマッチ</a></li>
+    <li><a href="05-custom-types.html"><span class="no">05</span> カスタム型とMaybe/Result</a></li>
+    <li><a href="06-collections.html"><span class="no">06</span> コレクション</a></li>
+    <li><a href="07-recursion.html"><span class="no">07</span> 再帰 — forのない世界</a></li>
+    <li><a href="08-records-modules.html"><span class="no">08</span> レコードとモジュール</a></li>
+  </ol>
+  <p class="sidebar__group">The Elm Architecture</p>
+  <ol>
+    <li><a href="09-tea.html"><span class="no">09</span> TEA入門 — カウンター</a></li>
+    <li><a href="10-forms.html"><span class="no">10</span> フォームと状態設計</a></li>
+    <li><a href="11-effects.html"><span class="no">11</span> 副作用とCmd</a></li>
+    <li><a href="12-subscriptions.html"><span class="no">12</span> Sub — 外界を購読する</a></li>
+    <li><a href="13-http.html"><span class="no">13</span> HTTPとJSONデコード</a></li>
+    <li><a href="14-ports.html"><span class="no">14</span> Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実践への橋</p>
+  <ol>
+    <li><a href="15-testing.html"><span class="no">15</span> elm-testとデバッグ</a></li>
+    <li><a href="16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
+    <li><a href="17-next.html"><span class="no">17</span> 次の一歩</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../index.html#apps">▶ ミニアプリ一覧</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / The Elm Architecture</p>
+<span class="chapter-tag">CHAPTER 11</span>
+<h1>副作用とCmd — 乱数と時刻を「依頼」する</h1>
+<p class="lead">
+純粋関数は同じ入力に必ず同じ出力。では乱数や現在時刻はどうする? Elmの答えは「自分で実行せず、ランタイムに依頼書(Cmd)を渡す」です。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#why-cmd">なぜCmdか — 純粋性と副作用</a></li>
+    <li><a href="#flow">Cmdの往復 — 依頼書と結果のMsg</a></li>
+    <li><a href="#element">Browser.element — Cmdが使えるTEA</a></li>
+    <li><a href="#random">Random — サイコロを振ってもらう</a></li>
+    <li><a href="#task-time">TaskとTime — 現在時刻を取る</a></li>
+    <li><a href="#full-code">全コード</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="why-cmd"><span class="h-no">11.1</span>なぜCmdか — 純粋性と副作用</h2>
+
+<p>
+  <code>roll : () -&gt; Int</code> のような「呼ぶたび違う値を返す関数」がElmに存在できたら、
+  <a href="01-language.html#pure-fp">1章の純粋性</a>——「同じ入力なら同じ出力」——が崩れ、
+  型システムの保証もテストの容易さも一緒に壊れます。
+  でも乱数も時刻も通信も、アプリには絶対必要です。
+</p>
+
+<p>
+  Elmの解決策は発想の転換です。<strong>「乱数を引く」のではなく、「乱数を引いてほしい」という依頼書を値として返す</strong>。
+  それが <code>Cmd Msg</code> です。依頼書を受け取ったランタイムが不純な仕事を代行し、
+  結果を<strong>Msgとして</strong>updateに届けてくれます。あなたのコードは1行も不純になりません。
+</p>
+
+<h2 id="flow"><span class="h-no">11.2</span>Cmdの往復 — 依頼書と結果のMsg</h2>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 310" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cmdの往復: updateがCmdという依頼書を返し、Elmランタイムが実行して結果をMsgとしてupdateに届ける">
+  <defs>
+    <marker id="c1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+
+  <rect x="24" y="40" width="300" height="210" rx="14" fill="#1f2335" stroke="#9ece6a"/>
+  <text x="44" y="68" fill="#9ece6a" font-size="13.5" font-weight="bold">あなたのコード(純粋)</text>
+  <rect x="64" y="120" width="220" height="70" rx="10" fill="#24283b" stroke="#414868"/>
+  <text x="174" y="150" text-anchor="middle" fill="#c0caf5" font-size="14" font-weight="bold">update</text>
+  <text x="174" y="172" text-anchor="middle" fill="#a9b1d6" font-size="11.5">( Model, Cmd Msg ) を返す</text>
+
+  <rect x="396" y="40" width="300" height="210" rx="14" fill="#1f2335" stroke="#e0af68"/>
+  <text x="416" y="68" fill="#e0af68" font-size="13.5" font-weight="bold">Elmランタイム(不純の担当)</text>
+  <rect x="436" y="120" width="220" height="70" rx="10" fill="#24283b" stroke="#414868"/>
+  <text x="546" y="150" text-anchor="middle" fill="#c0caf5" font-size="14" font-weight="bold">依頼を実行</text>
+  <text x="546" y="172" text-anchor="middle" fill="#a9b1d6" font-size="11.5">乱数を引く / 時計を読む</text>
+
+  <line x1="290" y1="128" x2="430" y2="128" stroke="#565f89" stroke-width="1.5" marker-end="url(#c1)"/>
+  <text x="360" y="114" text-anchor="middle" fill="#7dcfff" font-size="12" font-family="monospace">① Cmd Msg(依頼書)</text>
+
+  <line x1="430" y1="184" x2="290" y2="184" stroke="#565f89" stroke-width="1.5" marker-end="url(#c1)"/>
+  <text x="360" y="208" text-anchor="middle" fill="#7dcfff" font-size="12" font-family="monospace">② 結果を載せたMsg</text>
+
+  <text x="360" y="284" text-anchor="middle" fill="#565f89" font-size="12.5">updateは依頼書を書くだけ。実行して結果を届けるのはランタイム</text>
+</svg>
+<figcaption>Cmdの往復。「不純な仕事」はすべて境界の向こう(ランタイム)で行われ、コードには値しか流れてこない</figcaption>
+</figure>
+
+<p>
+  この往復を回すため、updateの型が変わります。<strong>次のModelに加えて、依頼書も返す</strong>:
+</p>
+
+<pre><code class="language-elm">-- 9章まで(sandbox)
+update : Msg -> Model -> Model
+
+-- この章から(element)
+update : Msg -> Model -> ( Model, Cmd Msg )</code></pre>
+
+<p>
+  依頼が無いときは <code>Cmd.none</code>(白紙の依頼書)を返します。
+  「状態はこう変わる。ついでにこれをやっておいて」をタプル1つで表すのがTEAの副作用スタイルです。
+</p>
+
+<h2 id="element"><span class="h-no">11.3</span>Browser.element — Cmdが使えるTEA</h2>
+
+<p><code>Browser.sandbox</code> を <code>Browser.element</code> に持ち替えると、4部品の型がフルスペックになります:</p>
+
+<pre><code class="language-elm">main : Program () Model Msg
+main =
+    Browser.element
+        { init = init                      -- () -> ( Model, Cmd Msg )
+        , update = update                  -- Msg -> Model -> ( Model, Cmd Msg )
+        , view = view                      -- Model -> Html Msg(変わらず)
+        , subscriptions = \_ -> Sub.none   -- 12章のお楽しみ
+        }</code></pre>
+
+<p>
+  <code>init</code> もタプルを返すようになる点に注目です。<strong>「起動した瞬間に依頼を出す」</strong>ことができます
+  (このアプリではタイムゾーン取得に使っています。<a href="13-http.html">13章</a>では起動時HTTPに使います)。
+  <code>subscriptions</code> は次章までは「何も購読しない」でOKです。
+</p>
+
+<h2 id="random"><span class="h-no">11.4</span>Random — サイコロを振ってもらう</h2>
+
+<pre><code class="language-elm">diceGenerator : Random.Generator ( Int, Int )
+diceGenerator = Random.pair (Random.int 1 6) (Random.int 1 6)
+
+
+-- update内:
+RollRequested -> ( model, Random.generate GotDice diceGenerator )
+
+GotDice pair -> ( { model | dice = Just pair }, Cmd.none )</code></pre>
+
+<ul>
+  <li><code>Random.Generator a</code> は「乱数の<strong>レシピ</strong>」。<code>Random.int 1 6</code>(1〜6の整数)を <code>Random.pair</code> で2個組にしても、まだ何も起きていない<strong>純粋な値</strong>です</li>
+  <li><code>Random.generate GotDice diceGenerator</code> が依頼書: 「このレシピで乱数を作り、結果を <code>GotDice</code> に包んで届けよ」</li>
+  <li>結果は<strong>普通のMsgとして</strong>届く——updateの <code>GotDice pair</code> 枝は、ボタンクリックの枝と何も変わりません</li>
+</ul>
+
+<p>
+  「押した瞬間に値が返る」関数呼び出しではなく、<strong>依頼(RollRequested)と結果(GotDice)が別々の出来事</strong>になっている——
+  これがCmdの世界の歩き方です。
+</p>
+
+<h2 id="task-time"><span class="h-no">11.5</span>TaskとTime — 現在時刻を取る</h2>
+
+<p>現在時刻の取得は <code>Task</code>(実行待ちの仕事)として提供されます。<code>Task.perform</code> で依頼書に変換します:</p>
+
+<pre><code class="language-elm">-- update内:
+TimeRequested -> ( model, Task.perform GotTime Time.now )
+
+GotTime posix -> ( { model | checkedAt = Just posix }, Cmd.none )</code></pre>
+
+<p>
+  届く <code>Time.Posix</code> は「1970年からの経過ミリ秒」という<strong>絶対時刻</strong>で、
+  人間向けの「15時30分」に直すには<strong>タイムゾーン(<code>Time.Zone</code>)</strong>が要ります。
+  そこでこのアプリは起動時(<code>init</code>)に <code>Task.perform GotZone Time.here</code> を依頼して
+  ゾーンをModelに確保し、表示時に <code>Time.toHour model.zone posix</code> と組み合わせています。
+  「Posixは事実、Zoneは見せ方」と覚えてください。
+</p>
+
+<div class="widget" data-widget="cmd-lab" id="widget-cmd-lab">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">Cmdラボ — 依頼書の往復を見る</span></div>
+  <p class="widget__desc">ボタンを押すと、update が Cmd(依頼書)を返してから結果が Msg で戻るまでの4手順が順に進みます。乱数と時刻で依頼の中身は違っても、往復の形がまったく同じであることを確認してください。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
+
+<h2 id="full-code"><span class="h-no">11.6</span>全コード</h2>
+
+<p>
+  実物は<a href="../examples/dice-clock/index.html">ミニアプリ「サイコロと時刻」</a>で。
+  Msgが5種類に増えますが、<strong>「依頼のMsg」(RollRequested / TimeRequested)と「結果のMsg」(GotDice / GotZone / GotTime)のペア</strong>という目で見ると、構造は単純です。
+</p>
+
+<span class="file-label">examples/dice-clock/src/Main.elm</span>
+<pre><code class="language-elm">module Main exposing (main)
+
+{-| 第11章: 副作用とCmd。
+
+乱数(Random)と現在時刻(Task + Time)は純粋関数では扱えないので、
+「やってほしいこと」をCmdとしてランタイムに依頼し、
+結果をMsgで受け取る。
+
+-}
+
+import Browser
+import Html exposing (Html, button, div, h1, p, span, text)
+import Html.Attributes exposing (class)
+import Html.Events exposing (onClick)
+import Random
+import Task
+import Time
+
+
+
+-- MODEL
+
+
+type alias Model =
+    { dice : Maybe ( Int, Int )
+    , zone : Time.Zone
+    , checkedAt : Maybe Time.Posix
+    }
+
+
+init : () -&gt; ( Model, Cmd Msg )
+init _ =
+    ( { dice = Nothing
+      , zone = Time.utc
+      , checkedAt = Nothing
+      }
+    , Task.perform GotZone Time.here
+    )
+
+
+
+-- UPDATE
+
+
+type Msg
+    = RollRequested
+    | GotDice ( Int, Int )
+    | TimeRequested
+    | GotZone Time.Zone
+    | GotTime Time.Posix
+
+
+diceGenerator : Random.Generator ( Int, Int )
+diceGenerator = Random.pair (Random.int 1 6) (Random.int 1 6)
+
+
+update : Msg -&gt; Model -&gt; ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        RollRequested -&gt; ( model, Random.generate GotDice diceGenerator )
+
+        GotDice pair -&gt; ( { model | dice = Just pair }, Cmd.none )
+
+        TimeRequested -&gt; ( model, Task.perform GotTime Time.now )
+
+        GotZone zone -&gt; ( { model | zone = zone }, Cmd.none )
+
+        GotTime posix -&gt; ( { model | checkedAt = Just posix }, Cmd.none )
+
+
+
+-- VIEW
+
+
+view : Model -&gt; Html Msg
+view model =
+    div [ class "app" ]
+        [ h1 [] [ text "サイコロと時刻" ]
+        , button [ class "btn btn--primary", onClick RollRequested ]
+            [ text "サイコロを振る" ]
+        , viewDice model.dice
+        , button [ class "btn", onClick TimeRequested ]
+            [ text "現在時刻を取る" ]
+        , viewTime model
+        ]
+
+
+viewDice : Maybe ( Int, Int ) -&gt; Html Msg
+viewDice dice =
+    case dice of
+        Nothing -&gt; p [ class "muted" ] [ text "まだ振っていません" ]
+
+        Just ( first, second ) -&gt;
+            div [ class "row" ]
+                [ span [ class "die" ] [ text (String.fromInt first) ]
+                , span [ class "die" ] [ text (String.fromInt second) ]
+                ]
+
+
+viewTime : Model -&gt; Html Msg
+viewTime model =
+    case model.checkedAt of
+        Nothing -&gt; p [ class "muted" ] [ text "まだ時刻を取っていません" ]
+
+        Just posix -&gt;
+            let
+                pad = String.fromInt &gt;&gt; String.padLeft 2 '0'
+            in
+            p [ class "clock" ]
+                [ text
+                    (pad (Time.toHour model.zone posix)
+                        ++ ":"
+                        ++ pad (Time.toMinute model.zone posix)
+                        ++ ":"
+                        ++ pad (Time.toSecond model.zone posix)
+                    )
+                ]
+
+
+
+-- MAIN
+
+
+main : Program () Model Msg
+main =
+    Browser.element
+        { init = init
+        , update = update
+        , view = view
+        , subscriptions = \_ -&gt; Sub.none
+        }</code></pre>
+
+<p>
+  Modelの <code>dice</code> と <code>checkedAt</code> が <code>Maybe</code> なのも見逃さないでください。
+  「まだ振っていない」「まだ時刻を取っていない」という<strong>初期状態を、ダミー値ではなく<code>Nothing</code>で正直に表現</strong>し、
+  viewのcaseが両対応しています(<a href="05-custom-types.html#maybe">5章</a>の実戦投入です)。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 11</span>
+  <ol>
+    <li>サイコロを3個に増やす。<code>diceGenerator</code> の型を <code>Random.Generator ( Int, ( Int, Int ) )</code> にするか、いっそ <code>Random.list 3 (Random.int 1 6)</code> で <code>List Int</code> にするか——型を先に決めて、コンパイラの誘導で残りを直す。</li>
+    <li>「コインを投げる」ボタンを追加する。<code>Random.uniform "表" [ "裏" ]</code> がレシピになる(なぜ引数が「1個+リスト」の形なのか、空になれないリストという観点で考えてみる)。</li>
+    <li><code>Time.toHour</code> の行を <code>Time.toMinute</code> だけにして「分報時計」に改造し、<code>Time.utc</code> のままだと表示がどうズレるかを確認する(zoneの存在意義が体感できる)。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="10-forms.html"><span class="dir">← 前へ</span>10 フォームと状態設計</a>
+  <a href="12-subscriptions.html" class="pager__next"><span class="dir">次へ →</span>12 Sub — 外界を購読する</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
+</body>
+</html>

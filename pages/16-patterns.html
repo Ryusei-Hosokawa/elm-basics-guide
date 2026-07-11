@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16 設計パターン | Elm基礎 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm基礎 <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-language.html"><span class="no">01</span> Elmという言語</a></li>
+    <li><a href="02-compiler.html"><span class="no">02</span> コンパイラと友達になる</a></li>
+  </ol>
+  <p class="sidebar__group">言語コア</p>
+  <ol>
+    <li><a href="03-functions.html"><span class="no">03</span> 値・関数・パイプライン</a></li>
+    <li><a href="04-branching.html"><span class="no">04</span> 式とパターンマッチ</a></li>
+    <li><a href="05-custom-types.html"><span class="no">05</span> カスタム型とMaybe/Result</a></li>
+    <li><a href="06-collections.html"><span class="no">06</span> コレクション</a></li>
+    <li><a href="07-recursion.html"><span class="no">07</span> 再帰 — forのない世界</a></li>
+    <li><a href="08-records-modules.html"><span class="no">08</span> レコードとモジュール</a></li>
+  </ol>
+  <p class="sidebar__group">The Elm Architecture</p>
+  <ol>
+    <li><a href="09-tea.html"><span class="no">09</span> TEA入門 — カウンター</a></li>
+    <li><a href="10-forms.html"><span class="no">10</span> フォームと状態設計</a></li>
+    <li><a href="11-effects.html"><span class="no">11</span> 副作用とCmd</a></li>
+    <li><a href="12-subscriptions.html"><span class="no">12</span> Sub — 外界を購読する</a></li>
+    <li><a href="13-http.html"><span class="no">13</span> HTTPとJSONデコード</a></li>
+    <li><a href="14-ports.html"><span class="no">14</span> Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実践への橋</p>
+  <ol>
+    <li><a href="15-testing.html"><span class="no">15</span> elm-testとデバッグ</a></li>
+    <li><a href="16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
+    <li><a href="17-next.html"><span class="no">17</span> 次の一歩</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../index.html#apps">▶ ミニアプリ一覧</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 実践への橋</p>
+<span class="chapter-tag">CHAPTER 16</span>
+<h1>設計パターンとアンチパターン — Elmらしさの型</h1>
+<p class="lead">
+道具は揃いました。この章は「どう組むか」 — 唯一の情報源、導出状態、ありえない状態の排除、Msgの命名、分割の指針。ここまでの総まとめです。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#single-source">信頼できる唯一の情報源</a></li>
+    <li><a href="#derived-state">導出状態 — 計算できるものは持たない</a></li>
+    <li><a href="#impossible">Make impossible states impossible</a></li>
+    <li><a href="#msg-design">Msgは「出来事」の名前(過去形)</a></li>
+    <li><a href="#split">大きくなってきたら — 分割の順序</a></li>
+    <li><a href="#antipatterns">アンチパターン早見表</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="single-source"><span class="h-no">16.1</span>信頼できる唯一の情報源</h2>
+
+<p>
+  <a href="09-tea.html#model">9章</a>から一貫して、アプリの状態はModelという1つの値に全部入っていました。
+  これを設計原則として言い直すと<strong>Single Source of Truth(信頼できる唯一の情報源)</strong>になります。
+  viewはModelの写像であり、画面に見えているものはすべてModelから説明がつく——
+  だから「画面がおかしい」の調査は常に「Modelがおかしいのか、写像(view)がおかしいのか」の二択です。
+</p>
+
+<p>
+  この原則を壊す誘惑は「同じ情報を2箇所に持つ」形でやってきます。
+  入力欄の値をModelにもDOMにも持つ、一覧と件数を別々のフィールドに持つ——
+  <strong>2箇所に持った瞬間、「食い違い」という新しいバグの種類が生まれます</strong>。次の2節はその対策です。
+</p>
+
+<h2 id="derived-state"><span class="h-no">16.2</span>導出状態 — 計算できるものは持たない</h2>
+
+<p>
+  <a href="10-forms.html#derived">10章のerrors関数</a>を設計原則に昇格させます。
+  <strong>Modelから計算で導ける値は、Modelに保存せず毎回計算する</strong>:
+</p>
+
+<div class="compare">
+  <div>
+    <h4>✗ 保存する設計</h4>
+    <pre><code class="language-elm">type alias Model =
+    { todos : List Todo
+    , doneCount : Int    -- 冗長!
+    }
+
+-- todosを触る全updateで
+-- doneCountの更新を忘れられる</code></pre>
+  </div>
+  <div>
+    <h4>○ 導出する設計</h4>
+    <pre><code class="language-elm">type alias Model =
+    { todos : List Todo
+    }
+
+
+doneCount : Model -> Int
+doneCount model =
+    model.todos
+        |> List.filter .done
+        |> List.length</code></pre>
+  </div>
+</div>
+
+<p>
+  判断基準は「<strong>その値、update忘れたらバグる?</strong>」。バグるなら導出に直せるサインです。
+  計算が重くて困る場面(数万件のソート等)になって初めて、保存(キャッシュ)を<em>例外として</em>検討します——
+  その順番を逆にしないのがコツです。
+</p>
+
+<h2 id="impossible"><span class="h-no">16.3</span>Make impossible states impossible</h2>
+
+<p>
+  <a href="05-custom-types.html#impossible">5章で予告</a>し<a href="13-http.html#state-type">13章で実戦投入</a>した設計を、正面から名前つきで。
+  スローガンは「<strong>ありえない状態を、表現できなくせよ</strong>」です。
+  Boolの組み合わせで状態を表すと、直積(全組み合わせ)が生まれます。2つなら4通り、3つなら8通り——
+  そのうち正当なのは一部だけ、というのが典型的な事故現場です。
+</p>
+
+<div class="widget" data-widget="impossible-states" id="widget-impossible-states">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">ありえない状態を作れなくする</span></div>
+  <p class="widget__desc">同じ「通信状態」をBool2つで設計した場合とカスタム型で設計した場合を切り替えられます。Bool版では矛盾した状態が2つ表現できてしまうこと、カスタム型版ではそもそも存在しないことを見比べてください。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
+
+<p>手順はいつも同じです:</p>
+
+<ul>
+  <li><strong>状態を列挙する</strong> — 「このデータ、実際にありうる形は何通り?」を紙に書き出す</li>
+  <li><strong>直和(カスタム型)で写す</strong> — 列挙した形を <code>type State = 形1 | 形2 | …</code> にそのまま写す。各形が必要とするデータはコンストラクタに持たせる(<code>Loaded (List Tip)</code>)</li>
+  <li><strong>caseの網羅性に守らせる</strong> — 以後、状態が増えたら全使用箇所をコンパイラが列挙してくれる</li>
+</ul>
+
+<p>
+  <a href="08-records-modules.html#opaque">8章のopaque type</a>と組み合わせれば、「検証済みの値しか存在できない型」のように
+  <strong>不変条件そのものを型に埋め込む</strong>こともできます。テストで守るのではなく、型で存在を消す——Elm設計の到達点です。
+</p>
+
+<h2 id="msg-design"><span class="h-no">16.4</span>Msgは「出来事」の名前(過去形)</h2>
+
+<p>このガイドのMsg名を振り返ると、一貫した規則がありました:</p>
+
+<div class="compare">
+  <div>
+    <h4>✗ 命令形(やること)</h4>
+    <pre><code class="language-elm">type Msg
+    = SetName String
+    | IncrementCounter
+    | FetchTips
+    | SaveNote</code></pre>
+  </div>
+  <div>
+    <h4>○ 出来事(起きたこと)</h4>
+    <pre><code class="language-elm">type Msg
+    = NameChanged String
+    | Increment
+    | ReloadPressed
+    | GotTips (Result Http.Error (List Tip))</code></pre>
+  </div>
+</div>
+
+<p>
+  命令形の名前は「viewがupdateに指図する」構図を生み、updateが実行係に堕ちていきます。
+  <strong>「〜された/〜が届いた」という過去の事実</strong>を名乗らせると、
+  viewは出来事を報告するだけ、<strong>どう反応するかを決める権限はupdateに集中</strong>します。
+  同じ出来事への反応を後から変えるとき、触るのはupdateだけで済む——変更に強い形です。
+</p>
+
+<h2 id="split"><span class="h-no">16.5</span>大きくなってきたら — 分割の順序</h2>
+
+<p>
+  Elmコミュニティの経験則は少し意外で、<strong>「1ファイル1000行までは分割を急ぐな」</strong>です。
+  型と網羅性チェックがあるので、大きなファイルでも迷子になりにくい——先にReact流の「コンポーネント分割」を
+  持ち込むと、かえってMsgの配線だらけになります。育ってきたら、この順で外科手術を:
+</p>
+
+<ul>
+  <li><strong>① viewヘルパーの切り出し</strong> — <code>viewField</code>(10章)のように、引数で差分を渡す関数へ。同一ファイル内でOK</li>
+  <li><strong>② updateヘルパーの切り出し</strong> — 枝の中身が育ったら <code>applySubmit : Model -&gt; ( Model, Cmd Msg )</code> のような関数に</li>
+  <li><strong>③ 型とロジックのモジュール化</strong> — <code>Tip.elm</code>(型+Decoder+表示関数)のように<strong>データ型を主語に</strong>ファイルを分ける(<a href="08-records-modules.html#modules">8章</a>)。opaqueにできればなお良い</li>
+  <li><strong>④ ページ単位の分割</strong> — SPAになってから。Model・Msg・update・viewの4点セットごと分ける(<a href="17-next.html#spa">17章</a>)</li>
+</ul>
+
+<h2 id="antipatterns"><span class="h-no">16.6</span>アンチパターン早見表</h2>
+
+<div class="table-scroll">
+<table>
+  <tr><th>アンチパターン</th><th>何が起きるか</th><th>処方箋</th></tr>
+  <tr><td>Boolを並べて状態表現</td><td>ありえない組み合わせが侵入</td><td>カスタム型に列挙(16.3)</td></tr>
+  <tr><td>導出できる値の保存</td><td>update忘れで食い違い</td><td>毎回計算する関数に(16.2)</td></tr>
+  <tr><td>命令形のMsg名</td><td>viewがロジックを持ち始める</td><td>出来事名+過去形(16.4)</td></tr>
+  <tr><td><code>exposing (..)</code> の乱用</td><td>公開APIが不明・衝突</td><td>明示列挙、型だけ公開(8章)</td></tr>
+  <tr><td>Maybeのcase入れ子多段</td><td>読めない階段コード</td><td><code>Maybe.map</code>/<code>andThen</code>で平らに(5章)</td></tr>
+  <tr><td>早すぎるコンポーネント分割</td><td>Msg配線だらけの疑似React</td><td>1000行までは1ファイル(16.5)</td></tr>
+  <tr><td>ワイルドカード <code>_</code> でcaseを閉じる</td><td>選択肢追加時に検出漏れ</td><td>カスタム型では全枝列挙(4章)</td></tr>
+</table>
+</div>
+
+<p>
+  どの処方箋も新しい知識ではなく、<strong>これまでの章のどこかで既にやったこと</strong>です。
+  Elmの設計論は「言語機能の自然な使い方」の別名にすぎません。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 16</span>
+  <ol>
+    <li><code>{ isOpen : Bool, isClosing : Bool }</code> というモーダルの状態設計を、ありうる状態を列挙してからカスタム型に設計し直す(アニメーション中を表す <code>Closing</code> を含めて3状態になるはず)。</li>
+    <li><a href="10-forms.html">10章のフォーム</a>に <code>isValid : Bool</code> フィールドを<em>わざと</em>追加し、どのupdate枝に更新コードが必要になるか数える。導出設計との差分を体感したら、消して元に戻す。</li>
+    <li>過去に自分が書いたコード(どの言語でも可)からイベントハンドラやアクション相当の名前を10個抜き出し、過去形の出来事名に付け直してみる。「命名だけでviewとupdateの責務が入れ替わる」感覚を確かめる。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="15-testing.html"><span class="dir">← 前へ</span>15 elm-testとデバッグ</a>
+  <a href="17-next.html" class="pager__next"><span class="dir">次へ →</span>17 次の一歩</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
+</body>
+</html>

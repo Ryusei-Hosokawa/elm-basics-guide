@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 カスタム型とMaybe/Result | Elm基礎 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm基礎 <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-language.html"><span class="no">01</span> Elmという言語</a></li>
+    <li><a href="02-compiler.html"><span class="no">02</span> コンパイラと友達になる</a></li>
+  </ol>
+  <p class="sidebar__group">言語コア</p>
+  <ol>
+    <li><a href="03-functions.html"><span class="no">03</span> 値・関数・パイプライン</a></li>
+    <li><a href="04-branching.html"><span class="no">04</span> 式とパターンマッチ</a></li>
+    <li><a href="05-custom-types.html"><span class="no">05</span> カスタム型とMaybe/Result</a></li>
+    <li><a href="06-collections.html"><span class="no">06</span> コレクション</a></li>
+    <li><a href="07-recursion.html"><span class="no">07</span> 再帰 — forのない世界</a></li>
+    <li><a href="08-records-modules.html"><span class="no">08</span> レコードとモジュール</a></li>
+  </ol>
+  <p class="sidebar__group">The Elm Architecture</p>
+  <ol>
+    <li><a href="09-tea.html"><span class="no">09</span> TEA入門 — カウンター</a></li>
+    <li><a href="10-forms.html"><span class="no">10</span> フォームと状態設計</a></li>
+    <li><a href="11-effects.html"><span class="no">11</span> 副作用とCmd</a></li>
+    <li><a href="12-subscriptions.html"><span class="no">12</span> Sub — 外界を購読する</a></li>
+    <li><a href="13-http.html"><span class="no">13</span> HTTPとJSONデコード</a></li>
+    <li><a href="14-ports.html"><span class="no">14</span> Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実践への橋</p>
+  <ol>
+    <li><a href="15-testing.html"><span class="no">15</span> elm-testとデバッグ</a></li>
+    <li><a href="16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
+    <li><a href="17-next.html"><span class="no">17</span> 次の一歩</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../index.html#apps">▶ ミニアプリ一覧</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 言語コア</p>
+<span class="chapter-tag">CHAPTER 05</span>
+<h1>カスタム型とMaybe/Result — 「どれか1つ」を型にする</h1>
+<p class="lead">
+nullも例外も輸入しなかったElmは、欠損も失敗も「普通の値」で表します。その道具がカスタム型 — Elm設計の心臓部です。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#why-custom">なぜカスタム型か — 「どれか1つ」を型で表す</a></li>
+    <li><a href="#define">カスタム型の定義と使い方</a></li>
+    <li><a href="#payload">コンストラクタは値を運ぶ関数</a></li>
+    <li><a href="#maybe">Maybe — nullの代わり</a></li>
+    <li><a href="#result">Result — 例外の代わり</a></li>
+    <li><a href="#chaining">andThenで連鎖する</a></li>
+    <li><a href="#impossible">予告 — ありえない状態を作れなくする</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="why-custom"><span class="h-no">5.1</span>なぜカスタム型か — 「どれか1つ」を型で表す</h2>
+
+<p>
+  「通信は<em>読込中・成功・失敗</em>のどれか」「ユーザーは<em>ゲスト・会員</em>のどちらか」——
+  プログラムには「選択肢のうちどれか1つ」という形のデータが溢れています。
+  JSではこれを文字列(<code>"loading"</code>)やbooleanの組み合わせで表しがちですが、
+  タイポも「ありえない組み合わせ」も実行するまで発覚しません。
+  Elmはこれを言語の中心機能にしました。それが<strong>カスタム型(custom type)</strong>です。
+</p>
+
+<div class="compare">
+  <div>
+    <h4>TypeScript(文字列の集合)</h4>
+    <pre><code class="language-js">type Status =
+  "loading" | "success" | "error";
+
+// 実体はあくまで文字列。
+// タイポはunion外なら弾けるが…</code></pre>
+  </div>
+  <div>
+    <h4>Elm(新しい値そのもの)</h4>
+    <pre><code class="language-elm">type Status
+    = Loading
+    | Success
+    | Error
+
+-- 文字列ではなく、Status型の
+-- 値そのものを3つ発明している</code></pre>
+  </div>
+</div>
+
+<div class="callout callout--term">
+  <span class="callout__label">用語 — 直和型</span>
+  <p>
+    「AかBかCのどれか1つ」を表す型を<strong>直和型(sum type)</strong>と呼びます。
+    Elmのカスタム型はその実装で、前章の<a href="04-branching.html#exhaustive">網羅性チェック</a>と組むことで
+    「選択肢の考え漏れ」をコンパイル時に全滅させます。
+  </p>
+</div>
+
+<h2 id="define"><span class="h-no">5.2</span>カスタム型の定義と使い方</h2>
+
+<p>
+  <code>type 型名 = 選択肢1 | 選択肢2 | …</code> で定義します。型名も選択肢(<strong>コンストラクタ</strong>)も大文字始まりです。
+  使う側は<code>case</code>で分岐します——そして<strong>全部の枝を書かないとコンパイルが通りません</strong>。
+</p>
+
+<pre><code class="language-elm">type Signal
+    = Green
+    | Yellow
+    | Red
+
+
+advice : Signal -> String
+advice signal =
+    case signal of
+        Green ->
+            "進め"
+
+        Yellow ->
+            "止まれる準備"
+
+        Red ->
+            "止まれ"</code></pre>
+
+<p>
+  後から <code>| FlashingYellow</code> を足すと、<code>advice</code> が即座に
+  MISSING PATTERNS でコンパイルエラーになります。<strong>「選択肢を増やしたら、使っている全箇所をコンパイラが列挙してくれる」</strong>——
+  これがカスタム型を使う最大の理由です。
+  ちなみに <code>Bool</code> もElm自身が <code>type Bool = True | False</code> と定義している、ただのカスタム型です。
+</p>
+
+<h2 id="payload"><span class="h-no">5.3</span>コンストラクタは値を運ぶ関数</h2>
+
+<p>コンストラクタには<strong>データを持たせられます</strong>。選択肢ごとに運ぶデータの型も個数も違ってよいのがポイントです。</p>
+
+<pre><code class="language-elm">type UserStatus
+    = Guest
+    | LoggedIn String Int    -- 名前とポイントを運ぶ
+
+
+greet : UserStatus -> String
+greet status =
+    case status of
+        Guest ->
+            "ようこそ、ゲストさん"
+
+        LoggedIn name point ->
+            name ++ "さん(" ++ String.fromInt point ++ "pt)"</code></pre>
+
+<p>
+  <code>case</code>のパターンが一致判定と同時に <code>name</code> と <code>point</code> を取り出しています(<a href="04-branching.html#patterns">前章の分解</a>の応用)。
+  そしてreplで <code>LoggedIn</code> 単体を評価すると正体が見えます:
+</p>
+
+<pre><code class="language-elm">> LoggedIn
+&lt;function&gt; : String -> Int -> UserStatus
+
+> LoggedIn "すずき"
+&lt;function&gt; : Int -> UserStatus    -- 部分適用もできる!</code></pre>
+
+<p>
+  <strong>データ付きコンストラクタは「その型の値を作る普通の関数」</strong>です。
+  だから <code>List.map LoggedIn</code> のように高階関数へ渡すこともできます。この事実は
+  <a href="13-http.html#decoder">13章のJSONデコード</a>で効いてきます。
+</p>
+
+<h2 id="maybe"><span class="h-no">5.4</span>Maybe — nullの代わり</h2>
+
+<p>
+  「値があるかもしれないし、ないかもしれない」。JSなら <code>null</code> / <code>undefined</code> の出番ですが、
+  Elmの標準ライブラリはこう定義しています。<strong>特別な構文ではなく、ただのカスタム型です</strong>:
+</p>
+
+<pre><code class="language-elm">type Maybe a
+    = Just a      -- 値がある(aを運ぶ)
+    | Nothing     -- 値がない</code></pre>
+
+<p>
+  失敗しうる標準関数は軒並み <code>Maybe</code> を返します。
+  <code>String.toInt : String -> Maybe Int</code>、<code>List.head : List a -> Maybe a</code> など。
+  受け取る側は<code>case</code>で両方に備えるか、専用ヘルパーで流します:
+</p>
+
+<pre><code class="language-elm">-- caseで受ける(基本形)
+half : String -> Int
+half text =
+    case String.toInt text of
+        Just n ->
+            n // 2
+
+        Nothing ->
+            0
+
+-- ヘルパーで流す(慣れたらこちら)
+half2 : String -> Int
+half2 text =
+    String.toInt text
+        |> Maybe.map (\n -> n // 2)
+        |> Maybe.withDefault 0</code></pre>
+
+<p>
+  <code>Maybe.map</code> は「<code>Just</code>なら中身に関数を適用、<code>Nothing</code>なら何もせず素通り」。
+  最後に <code>Maybe.withDefault 既定値</code> で安全に着地します。
+  <strong>「nullチェック忘れ」に相当するものは型エラーになる</strong>ので、存在しません。
+</p>
+
+<div class="widget" data-widget="maybe-lab" id="widget-maybe-lab">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">Maybeパイプライン実験室</span></div>
+  <p class="widget__desc">入力文字列を切り替えると、String.toInt から始まる3段のMaybeパイプラインを値がどう流れるかが見えます。"abc" や "" にしたとき、Nothing が Maybe.map を素通りして withDefault で着地する様子を観察してください。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
+
+<div class="callout callout--note">
+  <span class="callout__label">10億ドルの失敗</span>
+  <p>
+    null参照の発明者トニー・ホーアは、後にこれを「10億ドルの失敗(billion-dollar mistake)」と呼びました。
+    Elmはnullを直すのではなく、<strong>最初から輸入しない</strong>道を選んだ言語です。
+  </p>
+</div>
+
+<h2 id="result"><span class="h-no">5.5</span>Result — 例外の代わり</h2>
+
+<p>
+  <code>Maybe</code> の弱点は「なぜ失敗したか」を語れないこと。理由つきの失敗には <code>Result</code> を使います。これもただのカスタム型です:
+</p>
+
+<pre><code class="language-elm">type Result error value
+    = Ok value        -- 成功(結果を運ぶ)
+    | Err error       -- 失敗(理由を運ぶ)</code></pre>
+
+<pre><code class="language-elm">safeDivide : Float -> Float -> Result String Float
+safeDivide x y =
+    if y == 0 then
+        Err "0では割れません"
+
+    else
+        Ok (x / y)
+
+
+describe : Result String Float -> String
+describe result =
+    case result of
+        Ok value ->
+            "答えは " ++ String.fromFloat value
+
+        Err reason ->
+            "失敗: " ++ reason</code></pre>
+
+<p>
+  JSの <code>try/catch</code> と決定的に違うのは、<strong>失敗が「投げられる」のではなく「返される」</strong>こと。
+  <code>Err</code> はただの値なので、処理を忘れると網羅性チェックに怒られます。
+  握りつぶすにも <code>Result.withDefault</code> と<em>明示的に</em>書くしかありません。
+  <a href="13-http.html">13章</a>では通信の失敗が <code>Result Http.Error</code> として届きます。
+</p>
+
+<h2 id="chaining"><span class="h-no">5.6</span>andThenで連鎖する</h2>
+
+<p>
+  「失敗しうる処理」を続けて行うとき、<code>Maybe.map</code> では困ることがあります。
+  次の処理<em>も</em> <code>Maybe</code> を返すと、結果が <code>Just (Just 3)</code> のような二重包みになるからです。
+  そこで <code>andThen</code> です:
+</p>
+
+<pre><code class="language-elm">validMonth : Int -> Maybe Int
+validMonth n =
+    if 1 &lt;= n &amp;&amp; n &lt;= 12 then
+        Just n
+
+    else
+        Nothing
+
+
+-- "4" → Just "4月" / "13" → Nothing / "abc" → Nothing
+toMonthLabel : String -> Maybe String
+toMonthLabel text =
+    String.toInt text
+        |> Maybe.andThen validMonth
+        |> Maybe.map (\n -> String.fromInt n ++ "月")</code></pre>
+
+<pre><code class="language-elm">Maybe.map     : (a -> b)       -> Maybe a -> Maybe b
+Maybe.andThen : (a -> Maybe b) -> Maybe a -> Maybe b</code></pre>
+
+<p>
+  型注釈を並べると違いは一目瞭然——渡す関数が<strong>失敗しうる(<code>Maybe b</code>を返す)なら <code>andThen</code></strong>です。
+  どこかで <code>Nothing</code> になれば残りは全部素通り。
+  try/catchの入れ子で書いていた「失敗したら中断」の流れが、パイプ1本になります。
+  <code>Result.andThen</code> もまったく同じ形です。
+</p>
+
+<h2 id="impossible"><span class="h-no">5.7</span>予告 — ありえない状態を作れなくする</h2>
+
+<p>
+  カスタム型の真価は、便利さよりも<strong>「ありえない状態を型ごと消せる」</strong>ことにあります。
+  たとえば通信状態を <code>{ isLoading : Bool, hasError : Bool }</code> と2つのboolで持つと、
+  「読込中かつエラー」という矛盾した組み合わせが表現<em>できてしまいます</em>。カスタム型ならこう書けます:
+</p>
+
+<pre><code class="language-elm">type RequestState
+    = Loading
+    | Loaded (List String)
+    | Failed String</code></pre>
+
+<p>
+  3つの正当な状態<em>しか存在しない</em>ので、矛盾はテストで守るまでもなく型レベルで消滅します。
+  この設計術は<a href="13-http.html#state-type">13章のHTTP</a>で実物を使い、<a href="16-patterns.html#impossible">16章</a>で
+  「Make impossible states impossible」として一般化します。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 5</span>
+  <ol>
+    <li><code>type Direction = North | South | East | West</code> と <code>toJapanese : Direction -&gt; String</code> をreplで定義する。次にcaseの1枝をわざと消して、MISSING PATTERNSが「どの枝が足りないか」まで教えてくれるのを読む。</li>
+    <li><code>addStrings : String -&gt; String -&gt; Maybe Int</code>(<code>"3"</code>と<code>"4"</code>から<code>Just 7</code>)を、まずcaseの入れ子で書き、次に <code>Maybe.map2 (+)</code> で書き直す(replで <code>Maybe.map2</code> の型も確認)。</li>
+    <li>上の <code>safeDivide</code> をreplに写し、<code>safeDivide 6 0</code> が例外ではなく <code>Err</code> という<em>値</em>として返ることを確かめる。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="04-branching.html"><span class="dir">← 前へ</span>04 式とパターンマッチ</a>
+  <a href="06-collections.html" class="pager__next"><span class="dir">次へ →</span>06 コレクション</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
+</body>
+</html>

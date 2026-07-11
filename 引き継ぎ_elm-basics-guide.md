@@ -26,13 +26,13 @@
 | `index.html` | 完成。学習マップSVG・全17章カード(**深いアンカーリンク確定済み**)・ミニアプリ一覧(#apps)・前提 |
 | `pages/01〜04` | 完成(01-language / 02-compiler / 03-functions / 04-branching)。**文体・密度・構成のお手本としてまず読むこと** |
 
-### 残作業(あなたのタスク)
+### 残作業(あなたのタスク)→ **2026-07-11 全件完了**
 
-1. **pages/05〜17 の13ページ執筆**(§3の章仕様に従う)← 主作業
-2. `README.md`(GitHub用: 概要/クイックスタート/構成/Vercelデプロイ手順=Framework Preset "Other"・Build Command無し・Output "./")と `.gitignore`(elm-stuff//node_modules/.DS_Store)
-3. **機械検証**: HTML構造+`<a>`入れ子検出 / 全リンク・アンカー整合(index→各章の深いリンク必須) / 掲載コードとexamplesソースのsubstring一致 / jsdomで全ウィジェット初期化+代表操作 / examplesページのスモーク
-4. `_build/` と `examples/*/elm-stuff/` は納品時に削除してよい(検証後)
-5. 完成後、ユーザーへディレクトリ構成と設計の説明を添えて報告(ユーザー流儀)
+1. ~~pages/05〜17 の13ページ執筆~~ **済**(§3の章仕様どおり。アンカー・ウィジェット・掲載example全一致)
+2. ~~README.md / .gitignore~~ **済**(.gitignoreは指定3種+_build/ を追加)
+3. ~~機械検証~~ **済**(§9の検証結果サマリ参照。全項目グリーン)
+4. `_build/` と `examples/*/elm-stuff/` は**未削除**(.gitignoreで除外済み。物理削除はユーザー判断に委ねる)
+5. ~~完成報告~~ **済**
 
 ## 3. 残り13章の仕様(アンカーIDは index.html のカードが既にリンク済み = **必ず一致させる**)
 
@@ -85,3 +85,42 @@
 ## 8. 完了の定義
 
 pages/05〜17とREADME/.gitignoreが揃い、§6の機械検証が全件パスし、`python3 -m http.server` でindexから全章・全ウィジェット・全ミニアプリ(http-tips含む)が動くこと。
+
+---
+
+## 9. 進捗ログ(セッション横断の作業記録・随時更新)
+
+このセクションはセクション単位の作業が完了するたびに更新する。「済」= 検証まで含め完了。
+
+### 2026-07-11 セッション再開(Documents/Learn/elm/elm-basics-guide にて)
+
+- 前提変更: プロジェクトの実体は `~/Desktop/` から `~/Documents/Learn/elm/elm-basics-guide/` へ移動済み。gitリポジトリ初期化済み(.gitあり)
+- 注意: `解説サイト作成リファレンス.md` は本フォルダに無い。**01〜04章の実物+本引き継ぎ書を規範として続行**(ユーザー承認済み)
+- 注意: 本セッションのsandboxはユーザーフォルダを直接マウントできないため、生成は sandbox 側 `outputs/work/` で行い、成果物は Write でフォルダへ書き戻す方式
+
+| 作業 | 状態 |
+|---|---|
+| サンドボックス準備(pagelib複製・examplesソース複製・=/->詰め変換関数) | 済(compress_elm/full_code/code_file を `outputs/work/pagelib.py` に実装。counterで動作確認) |
+| pages/05〜08(言語コア) | 済(構造チェック合格: a入れ子なし・必須アンカー全存在・toc整合・ウィジェット配置OK。マウント側と行数一致確認) |
+| pages/09〜11(TEA前半) | 済(TEAサイクルSVG旗艦図=09、Cmd往復SVG=11 配置。counter/form/dice-clockの全コード掲載は変換後一致検証OK。構造チェック合格) |
+| pages/12〜14(TEA後半) | 済(13にHTTP流れSVG、14に境界SVG配置。stopwatch/http-tips/notes Main.elm+notesグルーJS全文の掲載一致検証OK。構造チェック合格) |
+| pages/15〜17(実践への橋) | 済(fuzz-demo=15、impossible-states=16 配置。17はウィジェット無し・卒業演習つき。構造チェック合格) |
+| README.md / .gitignore | 済(クイックスタート/構成/再ビルド手順/Vercel手順=Preset "Other"・Build無し・Output "./") |
+| 機械検証(構造・リンク・コード一致・jsdomウィジェット) | 済(下記サマリ) |
+| 完成報告(構成・設計説明) | 済 |
+
+### 機械検証の結果サマリ(2026-07-11、全項目パス)
+
+- **HTML構造**: 13ページをパーサで検査。タグ整合・`<a>`入れ子ゼロ
+- **アンカー整合**: §3の必須アンカー全存在 / index→各章の深いリンク**53件**全解決 / 章間クロスリンク**48件**全解決(01〜04のidは実物からGrep抽出して突合)/ toc→h2全一致
+- **ナビ整合**: サイドバーは13ページで完全同一 / pager連鎖 04→05→…→17 正順・最終章はnextなし
+- **コード一致**: 6本のMain.elm+notesグルーJSの掲載コード = `compress_elm(ソース)` と**完全一致**(=/->80字詰め変換を実装し検証)
+- **jsdom実行**: 全13ページ読み込みでJSエラー0 / 12ウィジェット全て初期化成功+代表操作合格(tea-simのサイクル一周、sub-simの購読ON/OFFとTicked増加、form-labのinputイベント、fuzz-demoの反例検出 等)/ site.jsのハイライトも全ページで発火
+- **忠実性**: マウント側とサンドボックス側で全ページ非空行数一致・h2数一致(計77)/ site.js・interactive.jsのコピーも行数一致+構文OK
+- **examples**: 6アプリ全てに index.html(Elm.Main.init呼び出し)と ビルド済みelm.js(_Platform_export含有)を確認(ソース改変なし=前セッションのコンパイル済み状態を維持)
+
+### 検証資材の場所(再現用)
+
+セッションのサンドボックス作業領域 `outputs/work/` に一式(このセッションの`outputs`は引き継がれない点に注意):
+`pagelib.py`(compress_elm/full_code)、`check_structure.py`、`check_code.py`、`mirror_index_check.py`、`test_widgets.js`、`site/`(検証用ミラー)、`examples/`(ソース複製)。
+再検証したい場合はこれらをコピーして、ミラーを実物から作り直せばそのまま動く。

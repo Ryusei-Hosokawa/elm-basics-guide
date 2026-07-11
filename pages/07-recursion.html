@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 再帰 — forのない世界 | Elm基礎 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm基礎 <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-language.html"><span class="no">01</span> Elmという言語</a></li>
+    <li><a href="02-compiler.html"><span class="no">02</span> コンパイラと友達になる</a></li>
+  </ol>
+  <p class="sidebar__group">言語コア</p>
+  <ol>
+    <li><a href="03-functions.html"><span class="no">03</span> 値・関数・パイプライン</a></li>
+    <li><a href="04-branching.html"><span class="no">04</span> 式とパターンマッチ</a></li>
+    <li><a href="05-custom-types.html"><span class="no">05</span> カスタム型とMaybe/Result</a></li>
+    <li><a href="06-collections.html"><span class="no">06</span> コレクション</a></li>
+    <li><a href="07-recursion.html"><span class="no">07</span> 再帰 — forのない世界</a></li>
+    <li><a href="08-records-modules.html"><span class="no">08</span> レコードとモジュール</a></li>
+  </ol>
+  <p class="sidebar__group">The Elm Architecture</p>
+  <ol>
+    <li><a href="09-tea.html"><span class="no">09</span> TEA入門 — カウンター</a></li>
+    <li><a href="10-forms.html"><span class="no">10</span> フォームと状態設計</a></li>
+    <li><a href="11-effects.html"><span class="no">11</span> 副作用とCmd</a></li>
+    <li><a href="12-subscriptions.html"><span class="no">12</span> Sub — 外界を購読する</a></li>
+    <li><a href="13-http.html"><span class="no">13</span> HTTPとJSONデコード</a></li>
+    <li><a href="14-ports.html"><span class="no">14</span> Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実践への橋</p>
+  <ol>
+    <li><a href="15-testing.html"><span class="no">15</span> elm-testとデバッグ</a></li>
+    <li><a href="16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
+    <li><a href="17-next.html"><span class="no">17</span> 次の一歩</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../index.html#apps">▶ ミニアプリ一覧</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 言語コア</p>
+<span class="chapter-tag">CHAPTER 07</span>
+<h1>再帰 — forのない世界の繰り返し</h1>
+<p class="lead">
+リストを「先頭」と「残り」に割って自分を呼ぶ。基底ケース・蓄積引数・foldとの関係が繋がると、繰り返しの見え方が変わります。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#no-loops">なぜループがないのか</a></li>
+    <li><a href="#anatomy">再帰の解剖 — 基底ケースと再帰ケース</a></li>
+    <li><a href="#list-recursion">リストの再帰 — [] と x :: rest</a></li>
+    <li><a href="#accumulator">蓄積引数と末尾再帰</a></li>
+    <li><a href="#fold-connection">foldは「再帰の缶詰」</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="no-loops"><span class="h-no">7.1</span>なぜループがないのか</h2>
+
+<p>
+  <code>for (let i = 0; i &lt; n; i++)</code> を分解すると、正体は「カウンタ <code>i</code> への再代入」と
+  「外側の変数の破壊的変更」です。<a href="03-functions.html#values">再代入が存在しない</a>Elmでは、この書き方が構文ごと存在しません。
+</p>
+
+<p>
+  では繰り返しはどう書くか。答えは2つあります。
+  ひとつは前章の <code>map</code> / <code>filter</code> / <code>fold</code> ——日常の9割はこれで済みます。
+  もうひとつが本章の<strong>再帰(recursion)</strong>: 「同じ処理をもう一度」を、<strong>少し小さくなった問題に対して自分自身を呼ぶ</strong>ことで表現します。
+  foldの中身を理解するためにも、リスト以外のデータ(木構造)を歩くためにも、一度は通る道です。
+</p>
+
+<h2 id="anatomy"><span class="h-no">7.2</span>再帰の解剖 — 基底ケースと再帰ケース</h2>
+
+<p>再帰関数は必ず2種類の枝でできています。</p>
+
+<pre><code class="language-elm">countdown : Int -> String
+countdown n =
+    if n &lt;= 0 then
+        "発射!"
+        -- 基底ケース: 自分を呼ばずに終わる
+
+    else
+        String.fromInt n ++ "、" ++ countdown (n - 1)
+        -- 再帰ケース: 「少し小さい問題」で自分を呼ぶ
+
+-- countdown 3 → "3、2、1、発射!"</code></pre>
+
+<ul>
+  <li><strong>基底ケース(base case)</strong>: これ以上分解できない一番簡単な入力への答え。再帰しない</li>
+  <li><strong>再帰ケース(recursive case)</strong>: 問題を1歩小さくして自分を呼び、その結果を使って自分の答えを組み立てる</li>
+</ul>
+
+<p>
+  呼び出しがどう積み上がり、どう戻ってくるのか——下の装置で <code>sum [3, 1, 4]</code> の一生を追ってください。
+</p>
+
+<div class="widget" data-widget="recursion-viz" id="widget-recursion-viz">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">再帰ビジュアライザ</span></div>
+  <p class="widget__desc">「1ステップ進む」で sum [3, 1, 4] の呼び出しが展開されていき、基底ケース(空リスト)に当たると収束に転じます。字下げの深さ=呼び出しの深さです。展開から収束への折り返し点に注目してください。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
+
+<div class="callout callout--warn">
+  <span class="callout__label">基底ケースを忘れると</span>
+  <p>
+    再帰ケースだけの関数は止まりません(無限再帰)。Elmのコンパイラは型は守ってくれますが、
+    <strong>停止性までは保証しません</strong>。「必ず基底ケースへ近づいているか?」だけは人間の仕事です。
+  </p>
+</div>
+
+<h2 id="list-recursion"><span class="h-no">7.3</span>リストの再帰 — [] と x :: rest</h2>
+
+<p>
+  リスト処理の再帰は、<a href="04-branching.html#patterns">4章で見た分解パターン</a>がそのまま設計図になります。
+  リストのありうる形は「空」か「先頭1つ+残り」の2通りだけ。だからcaseも必ず2枝です:
+</p>
+
+<pre><code class="language-elm">sum : List Int -> Int
+sum numbers =
+    case numbers of
+        [] ->
+            0
+
+        first :: rest ->
+            first + sum rest</code></pre>
+
+<p>
+  読み下すと「空リストの合計は0。そうでなければ、先頭 + <em>残りの合計</em>」。
+  <code>rest</code> は必ず元より短いので、いつか <code>[]</code> に到達して止まります。
+  同じ型で <code>List.map</code> も自作できます:
+</p>
+
+<pre><code class="language-elm">myMap : (a -> b) -> List a -> List b
+myMap transform items =
+    case items of
+        [] ->
+            []
+
+        first :: rest ->
+            transform first :: myMap transform rest</code></pre>
+
+<p>
+  「変換した先頭 <code>::</code> 変換済みの残り」。<strong>結果のリストも <code>::</code> で組み立てる</strong>のがミソです。
+  そしてここでも網羅性チェックが効いています——<code>[]</code> の枝を書き忘れることは構造的に不可能です。
+</p>
+
+<h2 id="accumulator"><span class="h-no">7.4</span>蓄積引数と末尾再帰</h2>
+
+<p>
+  さきほどの <code>sum</code> には隠れたコストがあります。<code>first + sum rest</code> は「残りの答えが返ってきてから足す」ので、
+  リストの長さぶんだけ<strong>計算のやりかけ(スタック)</strong>が積み上がります。
+  そこで、途中経過を引数に持たせて「行きがけに計算を済ませる」書き方があります:
+</p>
+
+<pre><code class="language-elm">sumFast : List Int -> Int
+sumFast numbers =
+    sumHelper 0 numbers
+
+
+sumHelper : Int -> List Int -> Int
+sumHelper acc numbers =
+    case numbers of
+        [] ->
+            acc
+
+        first :: rest ->
+            sumHelper (acc + first) rest</code></pre>
+
+<p>
+  <code>acc</code>(accumulator: 蓄積引数)に「ここまでの合計」を持ち回り、基底ケースでは<strong>それを返すだけ</strong>。
+  再帰呼び出しが<strong>関数の最後の仕事</strong>になっているこの形を<strong>末尾再帰(tail recursion)</strong>と呼びます。
+  Elmコンパイラは末尾再帰を検出すると<strong>ただのループにコンパイル</strong>するので、
+  どれだけ長いリストでもスタックは溢れません。
+</p>
+
+<div class="callout callout--tip">
+  <span class="callout__label">見分けかた</span>
+  <p>
+    「再帰呼び出しの<em>結果に何かする</em>(<code>first + sum rest</code>)」なら普通の再帰、
+    「呼び出して<em>おしまい</em>(<code>sumHelper (acc + first) rest</code>)」なら末尾再帰です。
+    数千件を超えるリストを生の再帰で処理するときだけ思い出せば十分です。
+  </p>
+</div>
+
+<h2 id="fold-connection"><span class="h-no">7.5</span>foldは「再帰の缶詰」</h2>
+
+<p>
+  <code>sumHelper</code> をじっと見てください。「初期値 <code>0</code> から始めて、要素を1つずつ <code>acc</code> に混ぜ込む」——
+  これは<a href="06-collections.html#fold">前章のfold</a>の説明そのものです:
+</p>
+
+<div class="compare">
+  <div>
+    <h4>毎回手書きする再帰</h4>
+    <pre><code class="language-elm">sumHelper acc numbers =
+    case numbers of
+        [] ->
+            acc
+
+        first :: rest ->
+            sumHelper (acc + first) rest</code></pre>
+  </div>
+  <div>
+    <h4>缶詰(fold)を開ける</h4>
+    <pre><code class="language-elm">sum : List Int -> Int
+sum numbers =
+    List.foldl (+) 0 numbers
+
+-- 基底ケース → 初期値 0
+-- 混ぜ込み方 → (+)
+-- 再帰の骨組み → foldlが内蔵</code></pre>
+  </div>
+</div>
+
+<p>
+  つまり <code>foldl</code> とは「蓄積引数つきリスト再帰」の骨組みだけを取り出した関数です。
+  リストの再帰を自分で書くのは、<strong>骨組みに当てはまらないとき</strong>だけで構いません。
+  たとえば「見つけた時点で打ち切りたい」探索や、そもそもリストではないデータ——
+  <a href="05-custom-types.html">カスタム型</a>と再帰の合わせ技で作る<strong>木構造</strong>です:
+</p>
+
+<pre><code class="language-elm">type Tree
+    = Leaf Int
+    | Node Tree Tree    -- 定義自体が再帰している!
+
+
+total : Tree -> Int
+total tree =
+    case tree of
+        Leaf n ->
+            n
+
+        Node left right ->
+            total left + total right</code></pre>
+
+<p>
+  データの定義が再帰的なら、処理も再帰的になるのが自然です。
+  「データの形に合わせてcaseを書けば、処理の形は自ずと決まる」——この感覚がElmらしさの核心部です。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 7</span>
+  <ol>
+    <li><code>repeat : Int -&gt; String -&gt; List String</code>(<code>repeat 3 "笑"</code> → <code>["笑","笑","笑"]</code>)を基底ケース・再帰ケースの2枝で書く(<code>String.repeat</code> は使わない縛りで)。</li>
+    <li>上の <code>sum</code> から <code>[] -&gt;</code> の枝をわざと消してコンパイルし、MISSING PATTERNSを読む——再帰関数でも「止まる場所の書き忘れ」は網羅性チェックが捕まえてくれる。</li>
+    <li><code>myMap</code> を <code>List.foldr</code> で書き直す(ヒント: <code>List.foldr (\x acc -&gt; transform x :: acc) [] items</code>。なぜ <code>foldl</code> だと逆順になるかも考える)。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="06-collections.html"><span class="dir">← 前へ</span>06 コレクション</a>
+  <a href="08-records-modules.html" class="pager__next"><span class="dir">次へ →</span>08 レコードとモジュール</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
+</body>
+</html>

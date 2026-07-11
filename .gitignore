@@ -1,0 +1,11 @@
+# Elm build cache
+elm-stuff/
+
+# Node
+node_modules/
+
+# macOS
+.DS_Store
+
+# 制作用スクリプト(サイトの動作には不要)
+_build/
