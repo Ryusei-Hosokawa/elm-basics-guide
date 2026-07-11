@@ -1,0 +1,52 @@
+/* Elm基礎ガイド ミニアプリ共通スタイル (TokyoNight) */
+:root {
+  --bg: #1a1b26; --bg-deep: #16161e; --panel: #24283b; --panel-2: #1f2335;
+  --border: #414868; --fg: #c0caf5; --fg-dim: #a9b1d6; --muted: #565f89;
+  --blue: #7aa2f7; --green: #9ece6a; --red: #f7768e; --yellow: #e0af68;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100dvh; background: var(--bg); color: var(--fg);
+  font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.back {
+  position: fixed; top: 12px; left: 14px; color: var(--muted);
+  font-size: 0.82rem; text-decoration: none;
+}
+.back:hover { color: var(--fg); }
+.app {
+  width: 100%; max-width: 420px; background: var(--panel-2);
+  border: 1px solid var(--border); border-radius: 18px; padding: 26px 24px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+h1 { margin: 0; font-size: 1.2rem; color: var(--yellow); }
+.row { display: flex; gap: 12px; align-items: center; justify-content: center; }
+.btn {
+  min-height: 46px; padding: 8px 18px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--panel); color: var(--fg);
+  font: inherit; font-weight: 700; cursor: pointer; touch-action: manipulation;
+}
+.btn--primary { background: var(--blue); border-color: var(--blue); color: var(--bg-deep); }
+.btn--ghost { color: var(--red); }
+.count { font-size: 2rem; font-weight: 800; min-width: 3em; text-align: center; font-variant-numeric: tabular-nums; }
+.die {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 56px; height: 56px; border-radius: 12px; background: var(--panel);
+  border: 1px solid var(--blue); font-size: 1.6rem; font-weight: 800;
+}
+.clock { font-size: 1.6rem; font-weight: 800; text-align: center; margin: 0; font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); margin: 0; text-align: center; }
+.error { color: var(--red); margin: 0; }
+.ok { color: var(--green); font-weight: 700; margin: 0; }
+.errors { margin: 0; padding-left: 1.3em; color: var(--red); font-size: 0.9rem; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 0.85rem; color: var(--fg-dim); }
+.field input, .note {
+  min-height: 44px; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: 10px; background: var(--bg-deep); color: var(--fg); font: inherit;
+}
+.note { min-height: 160px; resize: vertical; line-height: 1.7; }
+.tips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.tip { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; }
+.tip p { margin: 0; font-size: 0.9rem; line-height: 1.7; }
+.tip__topic { color: var(--blue); font-weight: 800; font-family: ui-monospace, monospace; }

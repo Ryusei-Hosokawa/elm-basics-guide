@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 式とパターンマッチ | Elm基礎 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm基礎 <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-language.html"><span class="no">01</span> Elmという言語</a></li>
+    <li><a href="02-compiler.html"><span class="no">02</span> コンパイラと友達になる</a></li>
+  </ol>
+  <p class="sidebar__group">言語コア</p>
+  <ol>
+    <li><a href="03-functions.html"><span class="no">03</span> 値・関数・パイプライン</a></li>
+    <li><a href="04-branching.html"><span class="no">04</span> 式とパターンマッチ</a></li>
+    <li><a href="05-custom-types.html"><span class="no">05</span> カスタム型とMaybe/Result</a></li>
+    <li><a href="06-collections.html"><span class="no">06</span> コレクション</a></li>
+    <li><a href="07-recursion.html"><span class="no">07</span> 再帰 — forのない世界</a></li>
+    <li><a href="08-records-modules.html"><span class="no">08</span> レコードとモジュール</a></li>
+  </ol>
+  <p class="sidebar__group">The Elm Architecture</p>
+  <ol>
+    <li><a href="09-tea.html"><span class="no">09</span> TEA入門 — カウンター</a></li>
+    <li><a href="10-forms.html"><span class="no">10</span> フォームと状態設計</a></li>
+    <li><a href="11-effects.html"><span class="no">11</span> 副作用とCmd</a></li>
+    <li><a href="12-subscriptions.html"><span class="no">12</span> Sub — 外界を購読する</a></li>
+    <li><a href="13-http.html"><span class="no">13</span> HTTPとJSONデコード</a></li>
+    <li><a href="14-ports.html"><span class="no">14</span> Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実践への橋</p>
+  <ol>
+    <li><a href="15-testing.html"><span class="no">15</span> elm-testとデバッグ</a></li>
+    <li><a href="16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
+    <li><a href="17-next.html"><span class="no">17</span> 次の一歩</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../index.html#apps">▶ ミニアプリ一覧</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 言語コア</p>
+<span class="chapter-tag">CHAPTER 04</span>
+<h1>式とパターンマッチ — 「文」のない分岐</h1>
+<p class="lead">
+if も case も値を返す「式」。だから else は省略できず、場合分けの漏れはコンパイルエラーになる。Elmの安全性の土台です。
+</p>
+
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#everything-expression">Elmに「文」はない — すべて式</a></li>
+    <li><a href="#if">if式 — elseは省略できない</a></li>
+    <li><a href="#case-basics">case式の基本</a></li>
+    <li><a href="#patterns">パターンいろいろ — リテラル・タプル・分解</a></li>
+    <li><a href="#wildcard">ワイルドカード _ の使い所と危険</a></li>
+    <li><a href="#exhaustive">網羅性チェック — 考慮漏れをコンパイラが検出</a></li>
+    <li><a href="#let">let式 — ローカルな名前づけ</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="everything-expression"><span class="h-no">4.1</span>Elmに「文」はない — すべて式</h2>
+
+<p>
+  JSには「値を返さない文(statement)」と「値を返す式(expression)」がありますが、
+  Elmには<strong>式しかありません</strong>。ifもcaseもletも、必ず値を返します。
+  この一点から「elseの省略不可」「網羅性チェック」など、この章の全てが導かれます。
+</p>
+
+<h2 id="if"><span class="h-no">4.2</span>if式 — elseは省略できない</h2>
+
+<pre><code class="language-elm">grade : Int -> String
+grade score =
+    if score >= 80 then
+        "合格"
+
+    else if score >= 60 then
+        "追試"
+
+    else
+        "不合格"</code></pre>
+
+<ul>
+  <li>ifは値を返す式なので、<strong>値が無い分岐(else省略)は存在できない</strong></li>
+  <li>then/elseの両枝は<strong>同じ型</strong>でなければならない(<code>if p then 1 else "a"</code> はエラー)</li>
+  <li>JSの三項演算子 <code>p ? a : b</code> に近いが、入れ子でも読みやすいのが違い</li>
+</ul>
+
+<h2 id="case-basics"><span class="h-no">4.3</span>case式の基本</h2>
+
+<p><code>case 値 of</code> に「パターン -&gt; 結果」を並べます。<strong>上から順に試して、最初に合った枝</strong>が選ばれます。</p>
+
+<pre><code class="language-elm">describe : Int -> String
+describe n =
+    case n of
+        0 ->
+            "ゼロ"
+
+        1 ->
+            "いち"
+
+        _ ->
+            "たくさん(" ++ String.fromInt n ++ ")"</code></pre>
+
+<h2 id="patterns"><span class="h-no">4.4</span>パターンいろいろ — リテラル・タプル・分解</h2>
+
+<p>パターンは「一致判定」と「変数の取り出し(分解)」を同時に行います。</p>
+
+<pre><code class="language-elm">-- タプルの分解
+point : ( Int, Int ) -> String
+point pair =
+    case pair of
+        ( 0, 0 ) ->
+            "原点"
+
+        ( x, 0 ) ->
+            "x軸上の " ++ String.fromInt x
+
+        ( x, y ) ->
+            String.fromInt x ++ "," ++ String.fromInt y
+
+-- リストの分解(先頭と残り)
+first : List Int -> Int
+first numbers =
+    case numbers of
+        [] ->
+            0
+
+        head :: _ ->
+            head</code></pre>
+
+<div class="widget" data-widget="pattern-sim" id="widget-pattern-sim">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">パターンマッチ・シミュレータ</span></div>
+  <p class="widget__desc">2つのBoolをトグルすると、case ( isLoggedIn, isAdmin ) of のどの枝が選ばれるかがリアルタイムで切り替わります。「上から試して最初に合った枝」の感覚を掴んでください。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
+
+
+<h2 id="wildcard"><span class="h-no">4.5</span>ワイルドカード _ の使い所と危険</h2>
+
+<p>
+  <code>_</code> は「何にでも合うが、値は使わない」パターンです。便利ですが、
+  <strong>網羅性チェックを部分的に放棄する行為</strong>でもあります。
+  後で選択肢が増えたとき、<code>_</code> があると「新しいケースの考慮漏れ」をコンパイラが指摘できません。
+  数値のような無限のパターンでは必須、カスタム型(次章)では極力書かない — が目安です。
+</p>
+
+<h2 id="exhaustive"><span class="h-no">4.6</span>網羅性チェック — 考慮漏れをコンパイラが検出</h2>
+
+<p>caseは<strong>ありうる形をすべてカバーしないとコンパイルエラー</strong>になります。</p>
+
+<pre><code class="language-elm">-- Bool は True / False の2通り。片方しか書かないと…
+label : Bool -> String
+label isOn =
+    case isOn of
+        True ->
+            "ON"
+
+-- ✗ MISSING PATTERNS: `False` の枝がありません</code></pre>
+
+<p>
+  「switchのdefault忘れ」と似て非なる点に注意してください。defaultは<em>とりあえず握りつぶす</em>仕組みですが、
+  Elmの網羅性チェックは<em>考えていないケースの存在自体</em>を教えてくれます。
+  この威力はカスタム型(<a href="05-custom-types.html">次章</a>)と組むと最大になります。
+</p>
+
+<h2 id="let"><span class="h-no">4.7</span>let式 — ローカルな名前づけ</h2>
+
+<pre><code class="language-elm">bmi : Float -> Float -> String
+bmi heightCm weightKg =
+    let
+        heightM = heightCm / 100
+
+        value = weightKg / (heightM * heightM)
+    in
+    if value &lt; 25 then
+        "標準まで"
+
+    else
+        "注意"</code></pre>
+
+<p>
+  <code>let 定義たち in 式</code> 全体が1つの式です。中間結果に名前を付けて可読性を上げるのが用途で、
+  「手続きの列」ではない点に注意してください(定義の順番は入れ替えても動きます)。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 4</span>
+  <ol>
+    <li><code>fizzbuzz : Int -&gt; String</code> を <code>case ( modBy 3 n, modBy 5 n ) of</code> のタプルマッチで書いてみる(<code>( 0, 0 )</code> / <code>( 0, _ )</code> / <code>( _, 0 )</code> / <code>_</code> の4枝)。</li>
+    <li>上の <code>label : Bool -&gt; String</code> をreplで実際に片枝だけ書き、MISSING PATTERNSの全文を読む。</li>
+    <li><code>if score &gt;= 80 then "合格" else 0</code> がなぜエラーになるか、実行前に説明してから確かめる。</li>
+  </ol>
+</div>
+
+
+<nav class="pager">
+  <a href="03-functions.html"><span class="dir">← 前へ</span>03 値・関数・パイプライン</a>
+  <a href="05-custom-types.html" class="pager__next"><span class="dir">次へ →</span>05 カスタム型とMaybe/Result</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
+</body>
+</html>

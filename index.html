@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="純粋関数型言語Elmの基礎を、動くミニアプリとインタラクティブな図解で学ぶ全17章の学習サイト">
+<title>Elm基礎 完全ガイド — ホーム</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="index.html">Elm基礎 <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="pages/01-language.html"><span class="no">01</span> Elmという言語</a></li>
+    <li><a href="pages/02-compiler.html"><span class="no">02</span> コンパイラと友達になる</a></li>
+  </ol>
+  <p class="sidebar__group">言語コア</p>
+  <ol>
+    <li><a href="pages/03-functions.html"><span class="no">03</span> 値・関数・パイプライン</a></li>
+    <li><a href="pages/04-branching.html"><span class="no">04</span> 式とパターンマッチ</a></li>
+    <li><a href="pages/05-custom-types.html"><span class="no">05</span> カスタム型とMaybe/Result</a></li>
+    <li><a href="pages/06-collections.html"><span class="no">06</span> コレクション</a></li>
+    <li><a href="pages/07-recursion.html"><span class="no">07</span> 再帰 — forのない世界</a></li>
+    <li><a href="pages/08-records-modules.html"><span class="no">08</span> レコードとモジュール</a></li>
+  </ol>
+  <p class="sidebar__group">The Elm Architecture</p>
+  <ol>
+    <li><a href="pages/09-tea.html"><span class="no">09</span> TEA入門 — カウンター</a></li>
+    <li><a href="pages/10-forms.html"><span class="no">10</span> フォームと状態設計</a></li>
+    <li><a href="pages/11-effects.html"><span class="no">11</span> 副作用とCmd</a></li>
+    <li><a href="pages/12-subscriptions.html"><span class="no">12</span> Sub — 外界を購読する</a></li>
+    <li><a href="pages/13-http.html"><span class="no">13</span> HTTPとJSONデコード</a></li>
+    <li><a href="pages/14-ports.html"><span class="no">14</span> Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実践への橋</p>
+  <ol>
+    <li><a href="pages/15-testing.html"><span class="no">15</span> elm-testとデバッグ</a></li>
+    <li><a href="pages/16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
+    <li><a href="pages/17-next.html"><span class="no">17</span> 次の一歩</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="index.html#apps">▶ ミニアプリ一覧</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+
+<div class="hero">
+  <h1>純粋関数型言語 <span class="accent">Elm</span> の基礎<br>完全ガイド</h1>
+  <p>
+    再代入も null も例外もない世界で、Webアプリはどう書くのか。
+    この教材は Elm の基礎文法から The Elm Architecture・HTTP・JS連携までを、
+    <strong>動くミニアプリ6本</strong>と<strong>操作できる図解15種</strong>で体に入れる全17章です。
+    JavaScript / TypeScript の経験がある人を想定していますが、前提知識ゼロでも読み進められます。
+  </p>
+  <div class="hero__actions">
+    <a class="button button--primary" href="pages/01-language.html">第1章から読み始める</a>
+    <a class="button button--ghost" href="#apps">ミニアプリを触ってみる</a>
+  </div>
+</div>
+
+<h2 id="learning-map">学習マップ</h2>
+<p>
+  前半で「純粋な世界」の道具(関数・型・コレクション)を揃え、
+  中盤の The Elm Architecture で画面と副作用を、終盤でテストと設計の作法を学びます。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 640" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="学習マップ: はじめに01〜02、言語コア03〜08、The Elm Architecture 09〜14、実践への橋15〜17へ進む流れ">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+
+  <!-- はじめに -->
+  <rect x="24" y="16" width="672" height="96" rx="14" fill="#1f2335" stroke="#414868"/>
+  <text x="44" y="44" fill="#7aa2f7" font-size="14" font-weight="bold">はじめに — 世界観をつかむ</text>
+  <g font-size="12.5" font-weight="bold">
+    <rect x="120" y="56" width="220" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="230" y="82" text-anchor="middle" fill="#c0caf5">01 Elmという言語</text>
+    <rect x="380" y="56" width="220" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="490" y="82" text-anchor="middle" fill="#c0caf5">02 コンパイラと友達になる</text>
+  </g>
+
+  <line x1="360" y1="112" x2="360" y2="138" stroke="#565f89" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- 言語コア -->
+  <rect x="24" y="142" width="672" height="168" rx="14" fill="#1f2335" stroke="#414868"/>
+  <text x="44" y="170" fill="#bb9af7" font-size="14" font-weight="bold">言語コア — 純粋な世界の道具箱</text>
+  <g font-size="12" font-weight="bold">
+    <rect x="44" y="184" width="200" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="144" y="210" text-anchor="middle" fill="#c0caf5">03 値・関数・パイプ</text>
+    <rect x="260" y="184" width="200" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="360" y="210" text-anchor="middle" fill="#c0caf5">04 式とパターンマッチ</text>
+    <rect x="476" y="184" width="200" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="576" y="210" text-anchor="middle" fill="#c0caf5">05 カスタム型・Maybe</text>
+    <rect x="44" y="248" width="200" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="144" y="274" text-anchor="middle" fill="#c0caf5">06 コレクション</text>
+    <rect x="260" y="248" width="200" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="360" y="274" text-anchor="middle" fill="#c0caf5">07 再帰</text>
+    <rect x="476" y="248" width="200" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="576" y="274" text-anchor="middle" fill="#c0caf5">08 レコード・モジュール</text>
+  </g>
+
+  <line x1="360" y1="310" x2="360" y2="336" stroke="#565f89" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- TEA -->
+  <rect x="24" y="340" width="672" height="168" rx="14" fill="#1f2335" stroke="#73daca"/>
+  <text x="44" y="368" fill="#73daca" font-size="14" font-weight="bold">The Elm Architecture — 画面と副作用(章ごとにミニアプリ付き)</text>
+  <g font-size="12" font-weight="bold">
+    <rect x="44" y="382" width="200" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="144" y="408" text-anchor="middle" fill="#c0caf5">09 TEA入門</text>
+    <rect x="260" y="382" width="200" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="360" y="408" text-anchor="middle" fill="#c0caf5">10 フォーム</text>
+    <rect x="476" y="382" width="200" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="576" y="408" text-anchor="middle" fill="#c0caf5">11 Cmd(乱数・時刻)</text>
+    <rect x="44" y="446" width="200" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="144" y="472" text-anchor="middle" fill="#c0caf5">12 Sub(購読)</text>
+    <rect x="260" y="446" width="200" height="42" rx="10" fill="#24283b" stroke="#e0af68"/>
+    <text x="360" y="472" text-anchor="middle" fill="#e0af68">13 HTTPとJSON</text>
+    <rect x="476" y="446" width="200" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="576" y="472" text-anchor="middle" fill="#c0caf5">14 Flags・Ports</text>
+  </g>
+
+  <line x1="360" y1="508" x2="360" y2="534" stroke="#565f89" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- 実践 -->
+  <rect x="24" y="538" width="672" height="96" rx="14" fill="#1f2335" stroke="#414868"/>
+  <text x="44" y="566" fill="#9ece6a" font-size="14" font-weight="bold">実践への橋</text>
+  <g font-size="12" font-weight="bold">
+    <rect x="44" y="578" width="200" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="144" y="604" text-anchor="middle" fill="#c0caf5">15 elm-test</text>
+    <rect x="260" y="578" width="200" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="360" y="604" text-anchor="middle" fill="#c0caf5">16 設計パターン</text>
+    <rect x="476" y="578" width="200" height="42" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="576" y="604" text-anchor="middle" fill="#c0caf5">17 次の一歩</text>
+  </g>
+</svg>
+<figcaption>学習マップ: 純粋な世界 → 画面と副作用 → 実践、の3段ロケット</figcaption>
+</figure>
+
+<h2 id="chapters">全章の目次</h2>
+<p>各章の主要セクションへはここから直接ジャンプできます。</p>
+
+<ol class="chapter-cards">
+  <li>
+    <a class="card-main" href="pages/01-language.html">
+      <span class="ch-no">CHAPTER 01</span>
+      <span class="ch-title">Elmという言語</span>
+      <span class="ch-desc">JSを「生成する」別言語という立ち位置、純粋関数型とは何か、ランタイム例外がない理由、環境構築とrepl。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/01-language.html#what-is-elm">Elmとは</a> / <a href="pages/01-language.html#pure-fp">純粋関数型とは</a> / <a href="pages/01-language.html#setup">環境構築</a> / <a href="pages/01-language.html#repl">replで遊ぶ</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/02-compiler.html">
+      <span class="ch-no">CHAPTER 02</span>
+      <span class="ch-title">コンパイラと友達になる</span>
+      <span class="ch-desc">Elm学習の主戦場はエラーメッセージ。代表的なエラー4種の読み方を、わざと壊しながら身につける。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/02-compiler.html#anatomy">エラーの解剖</a> / <a href="pages/02-compiler.html#type-mismatch">型の不一致</a> / <a href="pages/02-compiler.html#missing-patterns">網羅漏れ</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/03-functions.html">
+      <span class="ch-no">CHAPTER 03</span>
+      <span class="ch-title">値・関数・パイプライン</span>
+      <span class="ch-desc">イミュータブルな値、型注釈の読み方、カリー化と部分適用、そしてElmらしさの主役であるパイプ演算子。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/03-functions.html#annotations">型注釈</a> / <a href="pages/03-functions.html#currying">カリー化</a> / <a href="pages/03-functions.html#pipeline">パイプライン</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/04-branching.html">
+      <span class="ch-no">CHAPTER 04</span>
+      <span class="ch-title">式とパターンマッチ</span>
+      <span class="ch-desc">文が存在しない言語での分岐。if/case/letはすべて値を返す式で、caseは網羅しないとコンパイルが通らない。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/04-branching.html#everything-expression">すべては式</a> / <a href="pages/04-branching.html#patterns">パターン</a> / <a href="pages/04-branching.html#exhaustive">網羅性</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/05-custom-types.html">
+      <span class="ch-no">CHAPTER 05</span>
+      <span class="ch-title">カスタム型とMaybe/Result</span>
+      <span class="ch-desc">Elm設計の心臓部。「どれか1つ」を型で表し、nullの代わりにMaybe、例外の代わりにResultを使う。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/05-custom-types.html#define">カスタム型</a> / <a href="pages/05-custom-types.html#maybe">Maybe</a> / <a href="pages/05-custom-types.html#result">Result</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/06-collections.html">
+      <span class="ch-no">CHAPTER 06</span>
+      <span class="ch-title">コレクション — List/Dict/Set/Array</span>
+      <span class="ch-desc">forループの代わりとなるmap/filter/foldと、4つのコレクションの使い分け。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/06-collections.html#transform">map/filter</a> / <a href="pages/06-collections.html#fold">fold</a> / <a href="pages/06-collections.html#choose">使い分け</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/07-recursion.html">
+      <span class="ch-no">CHAPTER 07</span>
+      <span class="ch-title">再帰 — forのない世界</span>
+      <span class="ch-desc">リストを先頭と残りに分けて自分を呼ぶ。基底ケース・蓄積引数・foldとの関係まで。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/07-recursion.html#anatomy">再帰の解剖</a> / <a href="pages/07-recursion.html#accumulator">蓄積引数</a> / <a href="pages/07-recursion.html#fold-connection">foldとの関係</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/08-records-modules.html">
+      <span class="ch-no">CHAPTER 08</span>
+      <span class="ch-title">レコードとモジュール</span>
+      <span class="ch-desc">名前付きデータの作り方・更新構文、1ファイル=1モジュールの設計、パッケージの入れ方。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/08-records-modules.html#access-update">更新構文</a> / <a href="pages/08-records-modules.html#modules">モジュール</a> / <a href="pages/08-records-modules.html#packages">パッケージ</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/09-tea.html">
+      <span class="ch-no">CHAPTER 09</span>
+      <span class="ch-title">The Elm Architecture 入門</span>
+      <span class="ch-desc">Model・Msg・update・viewの一方向サイクル。カウンターの全コードを1行ずつ読む。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/09-tea.html#big-picture">全体像</a> / <a href="pages/09-tea.html#msg-update">Msgとupdate</a> / <a href="pages/09-tea.html#full-code">全コード</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/10-forms.html">
+      <span class="ch-no">CHAPTER 10</span>
+      <span class="ch-title">フォームと状態設計</span>
+      <span class="ch-desc">onInputで入力を状態に写し、エラーはModelに持たず毎回計算する「導出状態」で扱う。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/10-forms.html#one-field-one-msg">1入力1Msg</a> / <a href="pages/10-forms.html#derived">導出状態</a> / <a href="pages/10-forms.html#full-code">全コード</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/11-effects.html">
+      <span class="ch-no">CHAPTER 11</span>
+      <span class="ch-title">副作用とCmd — 乱数と時刻</span>
+      <span class="ch-desc">純粋関数は乱数を引けない。「依頼書(Cmd)」を返し、結果をMsgで受け取る副作用の作法。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/11-effects.html#why-cmd">なぜCmdか</a> / <a href="pages/11-effects.html#random">Random</a> / <a href="pages/11-effects.html#task-time">TaskとTime</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/12-subscriptions.html">
+      <span class="ch-no">CHAPTER 12</span>
+      <span class="ch-title">Sub — 外界を購読する</span>
+      <span class="ch-desc">時間の経過やブラウザイベントを「購読」する。Modelの状態で購読を切り替えるストップウォッチ。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/12-subscriptions.html#what-sub">Subとは</a> / <a href="pages/12-subscriptions.html#conditional">条件つき購読</a> / <a href="pages/12-subscriptions.html#full-code">全コード</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/13-http.html">
+      <span class="ch-no">CHAPTER 13</span>
+      <span class="ch-title">HTTPとJSONデコード</span>
+      <span class="ch-desc">通信もCmd、レスポンスの検証はDecoder、通信状態はカスタム型。落ちないHTTPの全部。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/13-http.html#request">リクエスト</a> / <a href="pages/13-http.html#decoder">Decoder</a> / <a href="pages/13-http.html#error">エラー処理</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/14-ports.html">
+      <span class="ch-no">CHAPTER 14</span>
+      <span class="ch-title">Flags・Ports — JSとの境界</span>
+      <span class="ch-desc">localStorageに直接触れないElmが、flagsとportsでJSと安全に付き合う方法。メモアプリで実践。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/14-ports.html#flags">Flags</a> / <a href="pages/14-ports.html#ports-out">Ports</a> / <a href="pages/14-ports.html#glue">グルーJS</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/15-testing.html">
+      <span class="ch-no">CHAPTER 15</span>
+      <span class="ch-title">elm-testとデバッグ</span>
+      <span class="ch-desc">純粋関数はテストの天国。ユニットテストとFuzz(プロパティ)テスト、Debugモジュールの使い所。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/15-testing.html#unit">ユニットテスト</a> / <a href="pages/15-testing.html#fuzz">Fuzzテスト</a> / <a href="pages/15-testing.html#debug-module">Debug</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/16-patterns.html">
+      <span class="ch-no">CHAPTER 16</span>
+      <span class="ch-title">設計パターンとアンチパターン</span>
+      <span class="ch-desc">導出状態・Make impossible states impossible・Msg設計・分割の指針。Elmらしい設計の型を総まとめ。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/16-patterns.html#derived-state">導出状態</a> / <a href="pages/16-patterns.html#impossible">ありえない状態</a> / <a href="pages/16-patterns.html#antipatterns">アンチパターン</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/17-next.html">
+      <span class="ch-no">CHAPTER 17</span>
+      <span class="ch-title">次の一歩</span>
+      <span class="ch-desc">Browser.applicationとSPA、パッケージの探し方、コミュニティ、ここから作るべきものの提案。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/17-next.html#spa">SPAへ</a> / <a href="pages/17-next.html#packages">パッケージ</a> / <a href="pages/17-next.html#roadmap">ロードマップ</a></p>
+  </li>
+</ol>
+
+<h2 id="apps">同梱ミニアプリ(全6本・ビルド済み)</h2>
+<p>
+  第9章以降は、章ごとに完結したミニアプリを読み解きます。すべてコンパイル済みなのでその場で動かせます
+  (ソースは <code>examples/</code> 配下。改造の仕方は各章末の演習で)。
+</p>
+
+<div class="table-scroll">
+<table>
+  <tr><th>アプリ</th><th>学ぶこと</th><th>章</th></tr>
+  <tr><td><a href="examples/counter/index.html">カウンター</a></td><td>TEAの最小形(Browser.sandbox)</td><td><a href="pages/09-tea.html">09</a></td></tr>
+  <tr><td><a href="examples/form/index.html">登録フォーム</a></td><td>onInput・バリデーション・導出状態</td><td><a href="pages/10-forms.html">10</a></td></tr>
+  <tr><td><a href="examples/dice-clock/index.html">サイコロと時刻</a></td><td>Cmd(Random / Task+Time)</td><td><a href="pages/11-effects.html">11</a></td></tr>
+  <tr><td><a href="examples/stopwatch/index.html">ストップウォッチ</a></td><td>Sub(Time.every)と条件つき購読</td><td><a href="pages/12-subscriptions.html">12</a></td></tr>
+  <tr><td><a href="examples/http-tips/index.html">Elm豆知識</a></td><td>Http.get・JSONデコード・通信状態の型</td><td><a href="pages/13-http.html">13</a></td></tr>
+  <tr><td><a href="examples/notes/index.html">消えないメモ</a></td><td>Flags・Ports・localStorage連携</td><td><a href="pages/14-ports.html">14</a></td></tr>
+</table>
+</div>
+
+<div class="callout callout--warn">
+  <span class="callout__label">開き方の注意</span>
+  <p>
+    「Elm豆知識」はHTTPで <code>tips.json</code> を取得するため、<code>file://</code> で直接開くと動きません。
+    ローカルでは <code>python3 -m http.server</code> 等のサーバー経由で、
+    デプロイ後(Vercel等)はそのまま動きます。他の5本は直接開いても動作します。
+  </p>
+</div>
+
+<h2 id="prerequisites">前提と使い方</h2>
+<ul>
+  <li><strong>読むだけなら何も要りません。</strong>この <code>index.html</code> をブラウザで開いているだけでOKです。</li>
+  <li><strong>コードを書き換えて試す</strong>: Node.js があれば <code>npm install -g elm</code> だけで始められます(<a href="pages/01-language.html#setup">第1章</a>)。各ミニアプリのフォルダで <code>elm make src/Main.elm --output=elm.js</code> するだけです。</li>
+  <li>各章末の<strong>演習</strong>は「コンパイラに怒られながら直す」練習です。Elmのエラーは必ず解決方法まで書いてあるので、恐れず壊してください。</li>
+  <li>掲載コードは読みやすさのため短い定義を「<code>=</code> の同一行」に詰めて表示しています。ソース本体はelm-format標準のままです。</li>
+</ul>
+
+<nav class="pager">
+  <a href="pages/01-language.html" class="pager__next"><span class="dir">次へ →</span>01 Elmという言語</a>
+</nav>
+
+</main>
+</div>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

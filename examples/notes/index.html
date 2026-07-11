@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1a1b26">
+  <title>消えないメモ | Elm基礎ガイド ミニアプリ</title>
+  <link rel="stylesheet" href="../examples.css">
+</head>
+<body>
+  <a class="back" href="../../index.html">← ガイドへ戻る</a>
+  <div id="app"></div>
+  <script src="elm.js"></script>
+  <script>
+    var KEY = "elm-basics-note";
+    var app = Elm.Main.init({
+      node: document.getElementById("app"),
+      flags: window.localStorage.getItem(KEY)
+    });
+    app.ports.saveNote.subscribe(function (note) {
+      try { window.localStorage.setItem(KEY, note); } catch (e) {}
+    });
+  </script>
+</body>
+</html>

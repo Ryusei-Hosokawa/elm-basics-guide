@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 コンパイラと友達になる | Elm基礎 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm基礎 <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-language.html"><span class="no">01</span> Elmという言語</a></li>
+    <li><a href="02-compiler.html"><span class="no">02</span> コンパイラと友達になる</a></li>
+  </ol>
+  <p class="sidebar__group">言語コア</p>
+  <ol>
+    <li><a href="03-functions.html"><span class="no">03</span> 値・関数・パイプライン</a></li>
+    <li><a href="04-branching.html"><span class="no">04</span> 式とパターンマッチ</a></li>
+    <li><a href="05-custom-types.html"><span class="no">05</span> カスタム型とMaybe/Result</a></li>
+    <li><a href="06-collections.html"><span class="no">06</span> コレクション</a></li>
+    <li><a href="07-recursion.html"><span class="no">07</span> 再帰 — forのない世界</a></li>
+    <li><a href="08-records-modules.html"><span class="no">08</span> レコードとモジュール</a></li>
+  </ol>
+  <p class="sidebar__group">The Elm Architecture</p>
+  <ol>
+    <li><a href="09-tea.html"><span class="no">09</span> TEA入門 — カウンター</a></li>
+    <li><a href="10-forms.html"><span class="no">10</span> フォームと状態設計</a></li>
+    <li><a href="11-effects.html"><span class="no">11</span> 副作用とCmd</a></li>
+    <li><a href="12-subscriptions.html"><span class="no">12</span> Sub — 外界を購読する</a></li>
+    <li><a href="13-http.html"><span class="no">13</span> HTTPとJSONデコード</a></li>
+    <li><a href="14-ports.html"><span class="no">14</span> Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実践への橋</p>
+  <ol>
+    <li><a href="15-testing.html"><span class="no">15</span> elm-testとデバッグ</a></li>
+    <li><a href="16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
+    <li><a href="17-next.html"><span class="no">17</span> 次の一歩</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../index.html#apps">▶ ミニアプリ一覧</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / はじめに</p>
+<span class="chapter-tag">CHAPTER 02</span>
+<h1>コンパイラと友達になる — エラーは案内板</h1>
+<p class="lead">
+Elmの実質的なUIはエラーメッセージです。先に読み方を覚えてしまえば、以降の全章が楽になります。
+</p>
+
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#philosophy">エラーメッセージはElmのUI</a></li>
+    <li><a href="#anatomy">エラーの解剖学 — 4点セットで読む</a></li>
+    <li><a href="#type-mismatch">代表例① TYPE MISMATCH</a></li>
+    <li><a href="#missing-patterns">代表例② MISSING PATTERNS</a></li>
+    <li><a href="#workflow">おすすめの開発リズム</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="philosophy"><span class="h-no">2.1</span>エラーメッセージはElmのUI</h2>
+
+<p>
+  Elm学習の時間の多くは、コンパイラとの対話に費やされます。だから最初にエラーの読み方を学ぶのが最短ルートです。
+  Elmのエラーメッセージは「コンパイラ史上もっとも親切」と言われ、
+  他言語(RustやTypeScript)のエラー改善にも影響を与えました。
+  設計思想は明確で、<strong>エラーは罰ではなく、次に書くべきコードへの案内</strong>です。
+</p>
+
+<h2 id="anatomy"><span class="h-no">2.2</span>エラーの解剖学 — 4点セットで読む</h2>
+
+<p>どのエラーも、ほぼこの4点セットでできています。上から順に読めば必ず直せます。</p>
+
+<div class="table-scroll">
+<table>
+  <tr><th>部位</th><th>内容</th><th>例</th></tr>
+  <tr><td>① 見出し</td><td>エラーの種類(全部で数十種類)</td><td><code>-- TYPE MISMATCH --</code></td></tr>
+  <tr><td>② 場所</td><td>該当コードの引用と <code>^^^^</code> による指差し</td><td><code>"こんにちは" ++ name</code></td></tr>
+  <tr><td>③ 事実</td><td>「実際の型」と「期待した型」の対比</td><td>This is an: <code>Int</code> / But I need: <code>String</code></td></tr>
+  <tr><td>④ ヒント</td><td>直し方の提案(関数名の候補まで出る)</td><td>Hint: try <code>String.fromInt</code></td></tr>
+</table>
+</div>
+
+<h2 id="type-mismatch"><span class="h-no">2.3</span>代表例① TYPE MISMATCH</h2>
+
+<p>いちばん頻繁に会うエラーです。「型が合わない」は多くの場合、<strong>変換関数の入れ忘れ</strong>を意味します。</p>
+
+<pre><code class="language-elm">greet : Int -> String
+greet age =
+    "あなたは" ++ age ++ "歳"   -- ✗ (++)は文字列専用。ageはInt</code></pre>
+
+<pre><code class="language-elm">greet : Int -> String
+greet age =
+    "あなたは" ++ String.fromInt age ++ "歳"   -- ✓</code></pre>
+
+<p>
+  Elmには暗黙の型変換が<strong>一切ない</strong>ため、Int→Stringは常に <code>String.fromInt</code> を明示します。
+  面倒に見えて、これが「知らないうちに <code>"12"</code> になっていた」系のバグを根絶しています。
+</p>
+
+<h2 id="missing-patterns"><span class="h-no">2.4</span>代表例② MISSING PATTERNS</h2>
+
+<p>
+  case式(<a href="04-branching.html">04章</a>)で場合分けが足りないときのエラーです。
+  「どのパターンが足りないか」まで列挙してくれます。
+  <strong>仕様の考慮漏れがコンパイルエラーになる</strong> — Elmの安全性の核心はこの網羅性チェックです。
+</p>
+
+<p>下のウィジェットで、代表的なエラー4種を実際に「踏んで」みてください。</p>
+
+<div class="widget" data-widget="error-quiz" id="widget-error-quiz">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">エラーメッセージ・リーダー</span></div>
+  <p class="widget__desc">壊れたコードを選んで「コンパイルする」を押すと、Elmが実際に出すスタイルのエラーが表示されます。①見出し→②場所→③事実→④ヒントの順で読む練習をしてから、直し方を確認してください。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
+
+
+<h2 id="workflow"><span class="h-no">2.5</span>おすすめの開発リズム</h2>
+
+<ul>
+  <li><strong>小さく書いて、すぐコンパイル</strong> — Elmのコンパイルは高速です。10行書くごとに回すくらいでちょうどいい</li>
+  <li><strong>型注釈を先に書く</strong> — 関数の「設計図」を先に宣言すると、エラーが「注釈とのズレ」として正確な位置に出ます</li>
+  <li><strong>エラーは上から1個ずつ</strong> — 最初のエラーを直すと後続がまとめて消えることが多い</li>
+  <li><strong>コンパイルが通ったら基本動く</strong> — 「通ってから初めてブラウザを見る」開発スタイルが成立します</li>
+</ul>
+
+<div class="callout callout--note">
+  <span class="callout__label">NOTE — コンパイル駆動開発</span>
+  <p>
+    Elmではリファクタリングの手順が独特です。まず型や関数の定義を変えてしまい、
+    あとはコンパイラが列挙する「壊れた場所リスト」を上から潰すだけ。
+    全部直った時点で、修正漏れがないことを<em>コンパイラが保証</em>しています。
+    この安心感は大規模な変更ほど効いてきます。
+  </p>
+</div>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 2</span>
+  <ol>
+    <li>replで <code>1 + "2"</code>、<code>String.length 42</code>、<code>List.head</code>(引数なし)を評価し、それぞれのエラーを4点セットで読み解く。</li>
+    <li><code>String.lenght "abc"</code> とタイポして、候補提示(Hint)を確認する。</li>
+    <li>replで <code>if True then 1</code> と入力し、elseなしのifがなぜ許されないのか、エラー文の説明を読む。</li>
+  </ol>
+</div>
+
+
+<nav class="pager">
+  <a href="01-language.html"><span class="dir">← 前へ</span>01 Elmという言語</a>
+  <a href="03-functions.html" class="pager__next"><span class="dir">次へ →</span>03 値・関数・パイプライン</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
+</body>
+</html>
