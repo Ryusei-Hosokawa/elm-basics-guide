@@ -141,6 +141,14 @@ pages/05〜17とREADME/.gitignoreが揃い、§6の機械検証が全件パス�
 - 17.4②の段落から次節への導線を追記。
 - 再検証: 構造チェックOK / index深リンク53+章間リンク54 ALL OK / jsdomOK / ミラー行数一致(384)。
 
+### 2026-07-12 補講18「スタイリング深掘り」ページ新設(サイト構成拡張)
+
+- ユーザー要望「セクションではなく、ガッツリ細かい話まで含めた1ページ追加で」に対応。**サイトは全17章+補講1ページ構成に**。
+- **`pages/18-styling.html` 新設**(補講 18)。構成9節: #why(classの限界4パターン) / #setup(鏡写しimport表・toUnstyled/fromUnstyled・段階移行の定石) / #basics(カウンターelm-css化フル例・長さ/色/ショートハンドの型・型エラー3例) / #interaction(hover/focus/Css.Transitions/Css.Animationsキーフレーム) / #global(Css.Media・Css.Global・propertyエスケープハッチ) / #components(batch→状態関数→styledコンポーネントの3段) / #theme(ThemePickカスタム型+themeOf導出=ダークモード) / #strategy(3方式比較表・移行タイミング・本サイト自身は①方式の注記) / #exercise(counterのelm-css化→styled→テーマ切替+ports永続化)
+- **17章改稿**: 旧17.5 elm-css実践節を削除し補講18へ吸収(17.4は3択概観として維持、補講への導線2箇所)。番号は17.5コミュニティ/17.6ロードマップに復帰。pager next→18
+- **ナビ反映**: 全17章+index+18自身のサイドバーに「補講」グループ追加(計19ファイル)。indexにカード(補講 18、深リンク #setup/#components/#theme)・hero/meta「全17章+補講」化。README(概要+構成ツリー)更新
+- **検証**: checkerに18を登録し全再実行 → 構造14ページOK / index 111リンク・深リンク56・章間55 ALL OK / サイドバー14ページ完全同一 / pager連鎖04→…→17→18 / jsdom14ページJSエラー0 / 両コピー行数一致(17=254, 18=372, index=328)
+
 ### 検証資材の場所(再現用)
 
 セッションのサンドボックス作業領域 `outputs/work/` に一式(このセッションの`outputs`は引き継がれない点に注意):

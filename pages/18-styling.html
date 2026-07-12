@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>18 スタイリング深掘り — elm-css | Elm基礎 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm基礎 <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-language.html"><span class="no">01</span> Elmという言語</a></li>
+    <li><a href="02-compiler.html"><span class="no">02</span> コンパイラと友達になる</a></li>
+  </ol>
+  <p class="sidebar__group">言語コア</p>
+  <ol>
+    <li><a href="03-functions.html"><span class="no">03</span> 値・関数・パイプライン</a></li>
+    <li><a href="04-branching.html"><span class="no">04</span> 式とパターンマッチ</a></li>
+    <li><a href="05-custom-types.html"><span class="no">05</span> カスタム型とMaybe/Result</a></li>
+    <li><a href="06-collections.html"><span class="no">06</span> コレクション</a></li>
+    <li><a href="07-recursion.html"><span class="no">07</span> 再帰 — forのない世界</a></li>
+    <li><a href="08-records-modules.html"><span class="no">08</span> レコードとモジュール</a></li>
+  </ol>
+  <p class="sidebar__group">The Elm Architecture</p>
+  <ol>
+    <li><a href="09-tea.html"><span class="no">09</span> TEA入門 — カウンター</a></li>
+    <li><a href="10-forms.html"><span class="no">10</span> フォームと状態設計</a></li>
+    <li><a href="11-effects.html"><span class="no">11</span> 副作用とCmd</a></li>
+    <li><a href="12-subscriptions.html"><span class="no">12</span> Sub — 外界を購読する</a></li>
+    <li><a href="13-http.html"><span class="no">13</span> HTTPとJSONデコード</a></li>
+    <li><a href="14-ports.html"><span class="no">14</span> Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実践への橋</p>
+  <ol>
+    <li><a href="15-testing.html"><span class="no">15</span> elm-testとデバッグ</a></li>
+    <li><a href="16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
+    <li><a href="17-next.html"><span class="no">17</span> 次の一歩</a></li>
+  </ol>
+  <p class="sidebar__group">補講</p>
+  <ol>
+    <li><a href="18-styling.html"><span class="no">18</span> スタイリング深掘り</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../index.html#apps">▶ ミニアプリ一覧</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 補講</p>
+<span class="chapter-tag">補講 18</span>
+<h1>スタイリング深掘り — elm-cssで型安全に運用する</h1>
+<p class="lead">
+classの文字列運用から、スタイルそのものを型の内側へ。導入手順・基本語彙・コンポーネント化・テーマ設計・移行戦略まで、見た目にこだわる人のための補講です。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#why">なぜ型安全スタイリングか — classの限界</a></li>
+    <li><a href="#setup">導入と段階移行 — Html.Styledの世界</a></li>
+    <li><a href="#basics">css属性の基本語彙 — 長さ・色・ショートハンド</a></li>
+    <li><a href="#interaction">hover・focus・トランジション・アニメーション</a></li>
+    <li><a href="#global">メディアクエリとグローバルスタイル</a></li>
+    <li><a href="#components">再利用の3段活用 — batch・状態関数・styled</a></li>
+    <li><a href="#theme">テーマ設計 — ダークモードはただの状態遷移</a></li>
+    <li><a href="#strategy">3方式の比較と移行戦略</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="why"><span class="h-no">18.1</span>なぜ型安全スタイリングか — classの限界</h2>
+
+<p>
+  <a href="17-next.html#styling">17.4</a>で見たとおり、<code>class "card card--active"</code> 方式の弱点は
+  クラス名が<strong>ただの文字列</strong>であることでした。事故は決まって4パターンで起きます:
+</p>
+
+<ul>
+  <li><strong>タイポの静かな失敗</strong> — <code>"card--actve"</code> と書いても何も起きない。エラーすら出ない</li>
+  <li><strong>死骸の蓄積</strong> — Elm側で使わなくなったクラスがCSSに残り続ける(逆も)。消してよいか誰にも分からない</li>
+  <li><strong>状態との同期が文字列演算になる</strong> — 「activeのときだけ付ける」ロジックが <code>++</code> と <code>if</code> の文字列組み立てに散らばる</li>
+  <li><strong>リファクタがgrep頼み</strong> — クラス名の変更はコンパイラの守備範囲外。全文検索と目視で追うしかない</li>
+</ul>
+
+<p>
+  クラス名を返す関数への集約(17.4①)は1つ目と3つ目をかなり防ぎますが、
+  <strong>Elm側とCSSファイル側の対応関係</strong>は最後まで人間の記憶が頼りです。
+  elm-cssはここを根本から変えます——<strong>スタイル定義そのものをElmの値にする</strong>ことで、
+  タイポはコンパイルエラーに、未使用スタイルは「未使用の値」警告に、リネームは通常のリファクタになります。
+</p>
+
+<h2 id="setup"><span class="h-no">18.2</span>導入と段階移行 — Html.Styledの世界</h2>
+
+<pre><code class="language-elm">elm install rtfeldman/elm-css</code></pre>
+
+<p>elm-cssの世界は <code>elm/html</code> の<strong>鏡写し</strong>です。importを対応表どおりに持ち替えるだけで、viewの書き方は変わりません:</p>
+
+<div class="table-scroll">
+<table>
+  <tr><th>これまで(elm/html)</th><th>elm-css</th></tr>
+  <tr><td><code>Html</code></td><td><code>Html.Styled</code></td></tr>
+  <tr><td><code>Html.Attributes</code></td><td><code>Html.Styled.Attributes</code></td></tr>
+  <tr><td><code>Html.Events</code></td><td><code>Html.Styled.Events</code></td></tr>
+  <tr><td>(CSSファイル)</td><td><code>Css</code>・<code>Css.Media</code>・<code>Css.Global</code> など</td></tr>
+</table>
+</div>
+
+<p>
+  Styledの世界で組み上げたviewは、出口の <code>main</code> で1回だけ通常の <code>Html</code> に変換します:
+</p>
+
+<pre><code class="language-elm">import Html.Styled exposing (toUnstyled)
+
+
+main : Program () Model Msg
+main =
+    Browser.sandbox
+        { init = init
+        , update = update
+        , view = view >> toUnstyled    -- 出口で1回変換するだけ
+        }</code></pre>
+
+<p>
+  既存アプリを一気に書き換える必要はありません。2方向の「橋」が用意されているからです:
+</p>
+
+<pre><code class="language-elm">-- Styledの木の中に、既存の(素の)Htmlを埋め込む
+Html.Styled.fromUnstyled : Html msg -> Html.Styled.Html msg
+
+-- Styledで書いた部品を、既存の(素の)Htmlの木に埋め込む
+Html.Styled.toUnstyled : Html.Styled.Html msg -> Html msg</code></pre>
+
+<div class="callout callout--tip">
+  <span class="callout__label">段階移行の定石</span>
+  <p>
+    ① <code>main</code> を <code>view &gt;&gt; toUnstyled</code> 化 →
+    ② トップのviewを <code>Html.Styled</code> に書き換え、既存部分はすべて <code>fromUnstyled</code> で包む →
+    ③ 触る機会があったviewヘルパーから順にStyled化して包みを外す。
+    <strong>1コミットごとに動く状態を保ったまま</strong>移行できます。
+  </p>
+</div>
+
+<h2 id="basics"><span class="h-no">18.3</span>css属性の基本語彙 — 長さ・色・ショートハンド</h2>
+
+<p>
+  中心となるのは <code>css : List Style -&gt; Attribute msg</code>。
+  <a href="09-tea.html#view">9章カウンター</a>のviewをelm-css化した実例で、語彙をまとめて見ます:
+</p>
+
+<pre><code class="language-elm">import Css exposing (..)
+import Html.Styled exposing (Html, button, div, h1, text)
+import Html.Styled.Attributes exposing (css)
+import Html.Styled.Events exposing (onClick)
+
+
+view : Model -> Html Msg
+view model =
+    div
+        [ css
+            [ displayFlex
+            , flexDirection column
+            , alignItems center
+            , padding (px 24)
+            ]
+        ]
+        [ h1 [ css [ fontSize (rem 1.4), color (hex "c0caf5") ] ]
+            [ text "カウンター" ]
+        , div [ css [ displayFlex, alignItems center ] ]
+            [ counterButton Decrement "−"
+            , div [ css [ minWidth (px 64), textAlign center ] ]
+                [ text (String.fromInt model) ]
+            , counterButton Increment "+"
+            ]
+        ]
+
+
+counterButton : Msg -> String -> Html Msg
+counterButton msg label =
+    button
+        [ onClick msg
+        , css
+            [ padding2 (px 8) (px 16)
+            , backgroundColor (hex "24283b")
+            , color (hex "c0caf5")
+            , border3 (px 1) solid (hex "414868")
+            , borderRadius (px 10)
+            , cursor pointer
+            ]
+        ]
+        [ text label ]</code></pre>
+
+<p>語彙のルールは3つ覚えれば読み書きできます:</p>
+
+<ul>
+  <li><strong>長さは必ず単位関数で作る</strong> — <code>px 24</code> / <code>rem 1.4</code> / <code>pct 100</code> / <code>vw 50</code>。それぞれ型が違うので「単位の付け忘れ」は型エラー。<code>calc (pct 100) minus (px 32)</code> のような計算もできます</li>
+  <li><strong>色は <code>Color</code> 型</strong> — <code>hex "24283b"</code> / <code>rgb 36 40 59</code> / <code>rgba 36 40 59 0.5</code>。文字列 <code>"red"</code> は渡せません</li>
+  <li><strong>CSSのショートハンドは引数の個数</strong> — <code>padding2 縦 横</code>、<code>margin4 上 右 下 左</code>、<code>border3 太さ 線種 色</code>。引数の順も数もコンパイラが確認します</li>
+</ul>
+
+<p>タイポや型違いがどう報告されるかも見ておきましょう。全部<a href="02-compiler.html">2章のエラー</a>の世界です:</p>
+
+<pre><code class="language-elm">borderRadius 10        -- ✗ 型エラー: 数値ではなく px/rem 等の「長さ」が要る
+borderRadis (px 10)    -- ✗ NAMING ERROR: 候補として borderRadius を提示
+color "red"            -- ✗ 型エラー: 文字列ではなく Color(hex / rgb で作る)</code></pre>
+
+<h2 id="interaction"><span class="h-no">18.4</span>hover・focus・トランジション・アニメーション</h2>
+
+<p>疑似クラスは「Styleのリストを受け取る関数」です。状態系の見た目が1つの定義に同居します:</p>
+
+<pre><code class="language-elm">import Css.Transitions as Transitions exposing (transition)
+
+
+hoverButton : Style
+hoverButton =
+    Css.batch
+        [ borderColor (hex "414868")
+        , transition [ Transitions.borderColor 200 ]    -- 200msでなめらかに
+        , hover [ borderColor (hex "7aa2f7") ]
+        , focus [ outline3 (px 2) solid (hex "7aa2f7") ]
+        , active [ transform (scale 0.97) ]
+        ]</code></pre>
+
+<p>
+  キーフレームアニメーションは <code>Css.Animations</code> で作り、<code>animationName</code> に渡します。
+  キーフレーム内の各プロパティは <code>Animations.property</code> で書くのが確実です:
+</p>
+
+<pre><code class="language-elm">import Css.Animations as Animations
+
+
+fadeIn : Style
+fadeIn =
+    Css.batch
+        [ animationName
+            (Animations.keyframes
+                [ ( 0, [ Animations.property "opacity" "0" ] )
+                , ( 100, [ Animations.property "opacity" "1" ] )
+                ]
+            )
+        , animationDuration (ms 200)
+        ]</code></pre>
+
+<p>
+  <code>::before</code> / <code>::after</code> 疑似要素も <code>before [ … ]</code> / <code>after [ … ]</code> という同じ形の関数です。
+  「疑似◯◯のためだけにCSSファイルへ戻る」場面は、ほぼありません。
+</p>
+
+<h2 id="global"><span class="h-no">18.5</span>メディアクエリとグローバルスタイル</h2>
+
+<p>レスポンシブは <code>Css.Media.withMedia</code>。ブレークポイントを<strong>定数として共有できる</strong>のが文字列CSSとの大差です:</p>
+
+<pre><code class="language-elm">import Css.Media as Media exposing (only, screen, withMedia)
+
+
+wide : List Style -> Style
+wide styles =
+    withMedia [ only screen [ Media.minWidth (px 860) ] ] styles
+
+
+responsiveCards : Style
+responsiveCards =
+    Css.batch
+        [ property "display" "grid"     -- 型APIに無いものは property で書ける
+        , property "gap" "14px"         -- (ここだけ文字列の世界に戻る)
+        , wide [ property "grid-template-columns" "1fr 1fr" ]
+        ]</code></pre>
+
+<p>
+  <code>body</code> のリセットやフォント指定など「要素そのものへの指定」は <code>Css.Global</code> の担当です。
+  viewのどこかに1回だけ置きます:
+</p>
+
+<pre><code class="language-elm">import Css.Global as Global
+
+
+globalStyles : Html msg
+globalStyles =
+    Global.global
+        [ Global.body
+            [ margin zero
+            , backgroundColor (hex "1a1b26")
+            , color (hex "c0caf5")
+            , fontFamilies [ "Hiragino Sans", "sans-serif" ]
+            ]
+        ]
+
+
+-- view = div [] [ globalStyles, …残りの画面… ]</code></pre>
+
+<p>
+  gridのように型APIが追いついていない領域は <code>property "名前" "値"</code> がエスケープハッチ——
+  <strong>全部を型にできなくても、9割が型の内側なら事故は9割減る</strong>という現実的な設計です。
+</p>
+
+<h2 id="components"><span class="h-no">18.6</span>再利用の3段活用 — batch・状態関数・styled</h2>
+
+<p><strong>段1 — <code>Css.batch</code> でスタイルに名前を付ける。</strong>Styleはただの値なので、束ねて定数にできます:</p>
+
+<pre><code class="language-elm">cardStyle : Style
+cardStyle =
+    Css.batch
+        [ backgroundColor (hex "24283b")
+        , border3 (px 1) solid (hex "414868")
+        , borderRadius (px 14)
+        , padding (px 18)
+        ]</code></pre>
+
+<p><strong>段2 — 「状態 → Style」の純粋関数。</strong>activeクラスの付け外しに相当する処理が、文字列演算ではなく型付きの分岐になります:</p>
+
+<pre><code class="language-elm">cardCss : Bool -> Style
+cardCss isActive =
+    Css.batch
+        [ cardStyle
+        , if isActive then
+            borderColor (hex "7aa2f7")
+
+          else
+            Css.batch []
+        ]
+
+-- view側:  div [ css [ cardCss model.isActive ] ] [ … ]</code></pre>
+
+<p><strong>段3 — <code>styled</code> で「スタイル込みの要素」を作る。</strong>elm-cssの看板機能です。既定スタイルを焼き込んだ、<code>button</code> と同じ形の新しい関数が返ります:</p>
+
+<pre><code class="language-elm">import Html.Styled exposing (Attribute, Html, button, styled)
+
+
+primaryButton : List (Attribute msg) -> List (Html msg) -> Html msg
+primaryButton =
+    styled button
+        [ padding2 (px 8) (px 16)
+        , backgroundColor (hex "7aa2f7")
+        , color (hex "1a1b26")
+        , borderStyle none
+        , borderRadius (px 10)
+        , cursor pointer
+        , hover [ backgroundColor (hex "89b4ff") ]
+        ]
+
+
+-- 使う側は普通の要素とまったく同じ形。属性も子要素も足せる:
+-- primaryButton [ onClick Saved ] [ text "保存" ]</code></pre>
+
+<p>
+  「同じ見た目のボタンは、常に同じ定義から生まれる」——これが<strong>デザインシステムの最小単位</strong>です。
+  <code>primaryButton</code> / <code>ghostButton</code> / <code>dangerButton</code> と揃えていけば、
+  見た目の一貫性はコンパイラが保証する資産になります。
+</p>
+
+<h2 id="theme"><span class="h-no">18.7</span>テーマ設計 — ダークモードはただの状態遷移</h2>
+
+<p>
+  色や間隔の「マジック値」は<a href="08-records-modules.html#modules">8章のモジュール</a>に集約するのが第一歩です。
+  さらに一歩進めて、<strong>テーマをModelから導出する</strong>と、ダークモード切替がTEAに合流します:
+</p>
+
+<pre><code class="language-elm">type ThemePick
+    = Dark
+    | Light
+
+
+type alias Theme =
+    { bg : Color
+    , fg : Color
+    , accent : Color
+    }
+
+
+themeOf : ThemePick -> Theme
+themeOf pick =
+    case pick of
+        Dark ->
+            { bg = hex "1a1b26", fg = hex "c0caf5", accent = hex "7aa2f7" }
+
+        Light ->
+            { bg = hex "f7f8fc", fg = hex "24283b", accent = hex "2e5cb8" }</code></pre>
+
+<pre><code class="language-elm">-- Model:   { pick : ThemePick, … }(選択だけを保存)
+-- update:  ThemeToggled -> { model | pick = flip model.pick }
+-- view:
+view model =
+    let
+        theme = themeOf model.pick
+    in
+    div [ css [ backgroundColor theme.bg, color theme.fg ] ]
+        [ … ]</code></pre>
+
+<p>
+  設計の要点は<strong>Modelに持つのは <code>ThemePick</code>(カスタム型)だけ</strong>で、
+  <code>Theme</code>(色の実体)は毎回 <code>themeOf</code> で計算すること——<a href="16-patterns.html#derived-state">16章の導出状態</a>そのものです。
+  切替はただのMsg、永続化したければ <code>pick</code> を<a href="14-ports.html">14章のports</a>でlocalStorageへ。
+  「テーマ機能」という特別な仕組みは、どこにも要りません。
+</p>
+
+<h2 id="strategy"><span class="h-no">18.8</span>3方式の比較と移行戦略</h2>
+
+<div class="table-scroll">
+<table>
+  <tr><th></th><th>① class + 外部CSS</th><th>② elm-css</th><th>③ elm-ui</th></tr>
+  <tr><td>タイポの検出</td><td>なし(関数集約で緩和)</td><td><strong>コンパイル時</strong></td><td><strong>コンパイル時</strong></td></tr>
+  <tr><td>学習コスト</td><td>ほぼゼロ</td><td>低(CSS知識がそのまま活きる)</td><td>中(独自の語彙)</td></tr>
+  <tr><td>既存CSS資産・デザインシステム</td><td><strong>そのまま使える</strong></td><td>共存可(段階移行の橋あり)</td><td>基本作り直し</td></tr>
+  <tr><td>テーマ・動的スタイル</td><td>文字列とCSS変数で工夫</td><td><strong>Elmの値として自在</strong></td><td><strong>Elmの値として自在</strong></td></tr>
+  <tr><td>向いている場面</td><td>小規模・教材・既存資産重視</td><td>型の恩恵をスタイルにも広げたい</td><td>CSSと決別したい新規開発</td></tr>
+</table>
+</div>
+
+<p>移行タイミングの目安はシンプルです:</p>
+
+<ul>
+  <li><strong>クラス名起因のバグを2回踏んだら</strong> — elm-cssを検討する合図。3回目を型で予防する</li>
+  <li><strong>「ボタンの見た目が画面ごとに微妙に違う」と言われたら</strong> — <code>styled</code> のコンポーネント化(18.6)が効く</li>
+  <li><strong>ダークモード対応が要件に入ったら</strong> — テーマ導出(18.7)まで含めてelm-cssに寄せる価値が出る</li>
+</ul>
+
+<div class="callout callout--note">
+  <span class="callout__label">このサイト自身は①方式</span>
+  <p>
+    実はこのガイド自体は class + 外部CSS(<code>assets/style.css</code>)で作られています。
+    静的な教材サイトでは①が最適という判断の実例です。
+    逆に言えば、<code>examples/</code> のミニアプリをelm-cssへ移植することが、そのまま最高の練習台になります。
+  </p>
+</div>
+
+<p>最後に、運用前に知っておくと迷わない注意点を3つ:</p>
+
+<ul>
+  <li><strong>生成コスト</strong> — スタイルはJSバンドルに含まれ、実行時に <code>&lt;style&gt;</code> タグへ展開される。小規模なら誤差、大規模になったら計測を</li>
+  <li><strong>devtoolsではハッシュ名</strong> — クラス名は自動生成になる。「どのStyleか」はElmコードから辿るのが基本姿勢</li>
+  <li><strong>Tailwind等クラスベースのフレームワークとは思想が別</strong> — 併用より、どちらかに寄せた方が運用は単純</li>
+</ul>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 18</span>
+  <ol>
+    <li><code>examples/counter</code> をelm-css化する。手順は18.2の定石どおり: <code>elm install rtfeldman/elm-css</code> → <code>main</code> を <code>view &gt;&gt; toUnstyled</code> に → importを鏡写しに置換 → <code>class</code> を <code>css [ … ]</code> へ移植(18.3の完全例が答え合わせ)。</li>
+    <li>その上で <code>primaryButton</code> を <code>styled</code> で定義し(18.6)、+/−/リセットの3ボタンを置き換える。hover時の色変化に <code>Css.Transitions</code> も足してみる。</li>
+    <li><code>ThemePick</code> をModelに追加してダーク/ライト切替ボタンを付ける(18.7)。仕上げに選択を<a href="14-ports.html">14章のports</a>でlocalStorageに永続化し、リロードしてもテーマが残ることを確認する。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="17-next.html"><span class="dir">← 前へ</span>17 次の一歩</a>
+
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
+</body>
+</html>

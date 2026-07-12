@@ -46,6 +46,10 @@
     <li><a href="16-patterns.html"><span class="no">16</span> 設計パターン</a></li>
     <li><a href="17-next.html"><span class="no">17</span> 次の一歩</a></li>
   </ol>
+  <p class="sidebar__group">補講</p>
+  <ol>
+    <li><a href="18-styling.html"><span class="no">18</span> スタイリング深掘り</a></li>
+  </ol>
   <ol>
     <li><a class="sidebar__app-link" href="../index.html#apps">▶ ミニアプリ一覧</a></li>
   </ol>
@@ -66,7 +70,6 @@
     <li><a href="#spa">Browser.application — SPAへ</a></li>
     <li><a href="#packages">パッケージの探し方</a></li>
     <li><a href="#styling">型安全なスタイリング — classの先へ</a></li>
-    <li><a href="#elm-css">elm-css実践 — 導入から運用パターンまで</a></li>
     <li><a href="#community">コミュニティと情報源</a></li>
     <li><a href="#roadmap">学習ロードマップ — 次に作るもの</a></li>
     <li><a href="#exercise">卒業演習(任意)</a></li>
@@ -209,7 +212,7 @@ card =
   すべて関数と型になります。<code>borderRadius</code> を打ち間違えればNAMING ERROR、
   <code>px 14</code> の単位を忘れれば型エラー——<a href="02-compiler.html">2章</a>以来の
   「コンパイラに校正させる」流れにスタイルも乗ります。疑似クラス(<code>hover [ … ]</code>)やメディアクエリも関数です。
-  導入手順から運用パターンまでは<a href="#elm-css">次節</a>で詳しく扱います。
+  導入手順からコンポーネント化・テーマ設計までは、丸ごと1ページの<a href="18-styling.html">補講18「スタイリング深掘り」</a>で扱います。
 </p>
 
 <p><strong>③ mdgriffith/elm-ui — CSSという概念ごと置き換える</strong></p>
@@ -234,7 +237,7 @@ view =
 <table>
   <tr><th>状況</th><th>おすすめ</th></tr>
   <tr><td>既存のCSS・デザインシステムを活かしたい / まず完走したい</td><td><strong>① class + 外部CSS</strong>(+クラス名関数)</td></tr>
-  <tr><td>スタイルのタイポ・単位ミスも型で捕まえたい</td><td><strong>② elm-css</strong></td></tr>
+  <tr><td>スタイルのタイポ・単位ミスも型で捕まえたい</td><td><strong>② elm-css</strong>(→<a href="18-styling.html">補講18</a>)</td></tr>
   <tr><td>新規プロジェクトで、レイアウトごと型の内側に入れたい</td><td><strong>③ elm-ui</strong></td></tr>
 </table>
 </div>
@@ -245,182 +248,7 @@ view =
   移行で書き換わるのはviewだけで、Model・updateには一切手が入らない——これもTEAの分離の恩恵です。
 </p>
 
-<h2 id="elm-css"><span class="h-no">17.5</span>elm-css実践 — 導入から運用パターンまで</h2>
-
-<p>
-  前節②の <code>rtfeldman/elm-css</code> を、実際に使い始めてから運用が回るところまで通しで見ていきます。
-  導入は<a href="08-records-modules.html#packages">8章</a>の作法どおり1コマンドです:
-</p>
-
-<pre><code class="language-elm">elm install rtfeldman/elm-css</code></pre>
-
-<p><strong>手順1 — importを「鏡写し」に置き換える</strong></p>
-
-<p>
-  elm-cssの世界は <code>elm/html</code> の鏡写しです。<code>Html → Html.Styled</code>、
-  <code>Html.Attributes → Html.Styled.Attributes</code>、<code>Html.Events → Html.Styled.Events</code> に持ち替え、
-  スタイル語彙の <code>Css</code> を足します。<a href="09-tea.html#view">9章カウンター</a>のviewをelm-css化した具体例:
-</p>
-
-<pre><code class="language-elm">import Css exposing (..)
-import Html.Styled exposing (Html, button, div, h1, text, toUnstyled)
-import Html.Styled.Attributes exposing (css)
-import Html.Styled.Events exposing (onClick)
-
-
-view : Model -> Html Msg
-view model =
-    div
-        [ css
-            [ displayFlex
-            , flexDirection column
-            , alignItems center
-            , padding (px 24)
-            ]
-        ]
-        [ h1 [ css [ fontSize (rem 1.4), color (hex "c0caf5") ] ]
-            [ text "カウンター" ]
-        , div [ css [ displayFlex, alignItems center ] ]
-            [ counterButton Decrement "−"
-            , div [ css [ minWidth (px 64), textAlign center ] ]
-                [ text (String.fromInt model) ]
-            , counterButton Increment "+"
-            ]
-        ]
-
-
-counterButton : Msg -> String -> Html Msg
-counterButton msg label =
-    button
-        [ onClick msg
-        , css
-            [ padding2 (px 8) (px 16)
-            , backgroundColor (hex "24283b")
-            , color (hex "c0caf5")
-            , border3 (px 1) solid (hex "414868")
-            , borderRadius (px 10)
-            , cursor pointer
-            , hover [ borderColor (hex "7aa2f7") ]
-            ]
-        ]
-        [ text label ]</code></pre>
-
-<p>
-  CSSファイルはもうありません。<code>css [ … ]</code> 属性に <strong><code>Style</code>のリスト</strong>を渡すと、
-  elm-cssが実行時に <code>&lt;style&gt;</code> タグとハッシュ化クラス名を生成して割り当てます。
-  最後に <code>main</code> で「Styledの世界」から通常の <code>Html</code> へ変換して接続します:
-</p>
-
-<pre><code class="language-elm">main : Program () Model Msg
-main =
-    Browser.sandbox
-        { init = init
-        , update = update
-        , view = view >> toUnstyled    -- 出口で1回変換するだけ
-        }</code></pre>
-
-<p><strong>手順2 — タイポが型エラーになることを確かめる</strong></p>
-
-<pre><code class="language-elm">borderRadius 10        -- ✗ 型エラー: 数値ではなく px/rem 等の「長さ」が要る
-borderRadis (px 10)    -- ✗ NAMING ERROR: 候補として borderRadius を提示
-color "red"            -- ✗ 型エラー: 文字列ではなく Color(hex / rgb で作る)</code></pre>
-
-<p>
-  素のCSSなら黙って無視される3つの事故が、すべて<a href="02-compiler.html">2章のエラーメッセージ</a>の世界に合流しました。
-  これがelm-cssを使う最大の動機です。
-</p>
-
-<p><strong>手順3 — Css.batchでスタイルに名前を付けて再利用する</strong></p>
-
-<pre><code class="language-elm">cardStyle : Style
-cardStyle =
-    Css.batch
-        [ backgroundColor (hex "24283b")
-        , border3 (px 1) solid (hex "414868")
-        , borderRadius (px 14)
-        , padding (px 18)
-        ]
-
-
--- 「状態 → スタイル」の純粋関数(17.4①のクラス名関数の型付き版)
-cardCss : Bool -> Style
-cardCss isActive =
-    Css.batch
-        [ cardStyle
-        , if isActive then
-            borderColor (hex "7aa2f7")
-
-          else
-            Css.batch []
-        ]
-
--- view側:  div [ css [ cardCss model.isActive ] ] [ … ]</code></pre>
-
-<p>
-  <code>Style</code> はただの値なので、<strong>合成(batch)・条件分岐・関数化</strong>という
-  Elmの通常の道具がそのまま効きます。「activeクラスの付け外し」はもう文字列操作ではありません。
-</p>
-
-<p><strong>手順4 — テーマをモジュールに一元化する</strong></p>
-
-<p><a href="08-records-modules.html#modules">8章のモジュール設計</a>と合流させると、色や間隔の「マジック値」が1ファイルに集まります:</p>
-
-<pre><code class="language-elm">module Theme exposing (accent, bg, panel, space)
-
-import Css exposing (Color, Px, hex, px)
-
-
-bg : Color
-bg = hex "1a1b26"
-
-panel : Color
-panel = hex "24283b"
-
-accent : Color
-accent = hex "7aa2f7"
-
-space : Float -> Px
-space n = px (n * 8)    -- 8pxグリッド
-
-
--- 使う側:  div [ css [ backgroundColor Theme.panel, padding (Theme.space 2) ] ]</code></pre>
-
-<p>
-  デザイン変更は <code>Theme.elm</code> の1箇所。存在しない色名は書けず(補完も効く)、
-  「#24283bのコピペが1箇所だけ古い」というCSSあるあるが構造的に消えます。
-</p>
-
-<p><strong>手順5 — 疑似クラス・メディアクエリ・型に無いプロパティ</strong></p>
-
-<pre><code class="language-elm">import Css.Media as Media exposing (only, screen, withMedia)
-
-
-responsiveCards : Style
-responsiveCards =
-    Css.batch
-        [ property "display" "grid"     -- 型APIに無いものは property で書ける
-        , property "gap" "14px"         -- (ここだけ文字列の世界に戻る)
-        , withMedia [ only screen [ Media.minWidth (px 860) ] ]
-            [ property "grid-template-columns" "1fr 1fr" ]
-        ]</code></pre>
-
-<p>
-  <code>hover</code> / <code>focus</code> / <code>active</code> は <code>Css</code> の関数、
-  メディアクエリは <code>Css.Media.withMedia</code>、bodyなど全体への指定は <code>Css.Global</code> が担当します。
-  gridのように型APIが追いついていない領域は <code>property "名前" "値"</code> がエスケープハッチです——
-  <strong>全部を型にできなくても、9割が型の内側なら事故は9割減る</strong>、という現実的な設計です。
-</p>
-
-<p><strong>運用の注意(先に知っておくと迷わない)</strong></p>
-
-<ul>
-  <li><strong>段階移行でよい</strong> — <code>toUnstyled</code> / <code>fromUnstyled</code> が橋なので、アプリ全体を一気に書き換えず1つのview関数ずつ移行できる</li>
-  <li><strong>生成コスト</strong> — スタイルがJSバンドルに含まれるぶん、素のCSSよりビルド産物は太る。小さなサイトなら誤差、気になる規模になったら計測を</li>
-  <li><strong>devtoolsでの見え方</strong> — クラス名は自動生成のハッシュになる。「どのStyleか」はElmコード側から辿るのが基本姿勢</li>
-  <li><strong>クラスベースのフレームワーク(Tailwind等)とは思想が別</strong> — 併用するより、どちらかに寄せた方が運用は単純</li>
-</ul>
-
-<h2 id="community"><span class="h-no">17.6</span>コミュニティと情報源</h2>
+<h2 id="community"><span class="h-no">17.5</span>コミュニティと情報源</h2>
 
 <ul>
   <li><strong><a href="https://guide.elm-lang.org/">guide.elm-lang.org</a></strong> — 作者Evan Czaplicki本人による公式ガイド。このガイドを読み終えたあなたなら1日で読めます(<a href="https://guide.elm-lang.jp/">日本語訳: guide.elm-lang.jp</a>)</li>
@@ -434,7 +262,7 @@ responsiveCards =
   エラーメッセージを読む習慣がついたあなたは、もうElmコミュニティの流儀を身につけています。
 </p>
 
-<h2 id="roadmap"><span class="h-no">17.7</span>学習ロードマップ — 次に作るもの</h2>
+<h2 id="roadmap"><span class="h-no">17.6</span>学習ロードマップ — 次に作るもの</h2>
 
 <p>「基礎は分かった、で、何を作る?」への提案を、難度順に5段:</p>
 
@@ -463,7 +291,7 @@ responsiveCards =
 
 <nav class="pager">
   <a href="16-patterns.html"><span class="dir">← 前へ</span>16 設計パターン</a>
-
+  <a href="18-styling.html" class="pager__next"><span class="dir">次へ →</span>補講18 スタイリング深掘り</a>
 </nav>
 
 </main>

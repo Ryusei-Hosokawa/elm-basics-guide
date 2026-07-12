@@ -1,7 +1,7 @@
 # Elm基礎 完全ガイド
 
 純粋関数型言語 **Elm** の言語基礎から The Elm Architecture・HTTP・JS連携までを、
-**動くミニアプリ6本**と**操作できるインタラクティブ図解15種**で学ぶ、日本語・全17章の学習サイトです。
+**動くミニアプリ6本**と**操作できるインタラクティブ図解15種**で学ぶ、日本語・全17章+補講の学習サイトです。
 
 - ビルド不要・依存ゼロの純粋な静的サイト(HTML / CSS / Vanilla JS のみ)
 - ミニアプリはすべて **コンパイル済み(elm.js同梱)**。ブラウザで開くだけで動きます
@@ -42,7 +42,8 @@ elm-basics-guide/
 │   ├── 14-ports.html         … Flags・Ports(JS連携)
 │   ├── 15-testing.html       … elm-testとデバッグ
 │   ├── 16-patterns.html      … 設計パターンとアンチパターン
-│   └── 17-next.html          … 次の一歩
+│   ├── 17-next.html          … 次の一歩
+│   └── 18-styling.html       … 補講: スタイリング深掘り(elm-css)
 ├── assets/
 │   ├── style.css         # サイト全体のスタイル(TokyoNightテーマ)
 │   ├── site.js           # ナビ・シンタックスハイライト・コードコピー
